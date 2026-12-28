@@ -3,6 +3,14 @@
 A test tool by K6XOZ to support FreeDV testing: hear your own transmission as a distant KiwiSDR receives it.
 It is an independent tool, not an official FreeDV program.
 
+![The Kiwi FreeDV Feeder window, connected to a KiwiSDR on 40 metres](cpp/manual/main_rgb.png)
+
+Decoding a test signal that is 60 Hz high:
+
+![The Status card: in sync, SNR 18 dB, move your transmitter down 60 Hz, speech level good](cpp/manual/status.png)
+
+The full guide is in [KiwiFreeDV Manual.pdf](KiwiFreeDV%20Manual.pdf).
+
 > **There is now a C++ version, and it's the one to use: `KiwiFreeDV.exe`.** Build it with `cpp/build.bat`. It needs no Python, can
 > decode RADE V1 and V2 itself, and can record a signal to decode again later. See `cpp/README.md`. Everything below describes the original Python version.
 
