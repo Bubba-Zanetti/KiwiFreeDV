@@ -26,7 +26,7 @@ enum : UINT { WM_KIWI_STATUS = WM_APP + 1, WM_KIWI_CLOSED, WM_AUDIO_FAIL, WM_LIS
 enum Id {
     ADDR = 100, LISTBTN, BROWSER, PW, TLPW, IDENT, FREQ, MODE, LOW, HIGH, TUNE, AGC, MGAIN, DEVICE, REFRESH,
     BUFFER, GAIN, GAINLBL, CONNECT, DISCONNECT, AUTORE, STATUS, SMETER, SMETERLBL, LEVEL, LEVELLBL, INFO, LOG, OUTMODE, RADEINFO, BANDWIDTH, PANON, ZOOMIN, ZOOMOUT, PANCENTRE, SPANLBL, ANALOG, TESTSOUND, ONTOP, AUTOFREQ, FREQADJ, SYNCBIG, SNRBIG,
-    RECORD, PLAYREC, RECDIR, RECINFO,
+    RECORD, PLAYREC, RECDIR, RECINFO, SPEECH, SPEECHLBL,
     L_SEARCH = 200, L_LOC, L_FREE, L_RELOAD, L_VIEW, L_STATUS, L_USE, L_SORT
 };
 constexpr UINT_PTR T_POLL = 1, T_RECONNECT = 2, T_START_AUDIO = 3;
@@ -565,6 +565,19 @@ void pollRecording() {
     }
     setText(RECINFO, g_rec.active() ? L"Recording " + clock(g_rec.seconds()) : L"");
 }
+// The decoded speech is as loud as the sender's microphone made it, however strong the signal is.
+// These limits suit FreeDV's own encoder: speech peaking just below full scale averages about -20 to -25 dBFS.
+constexpr float kSpeechLow = -32, kSpeechHigh = -18;
+void pollSpeech() {
+    const bool on = g_rade && hearing(), ready = on && g_rade->speech.talking >= 100;  // 1 s of talking
+    const float a = on ? g_rade->speech.averageDb.load() : 0.f;
+    const COLORREF c = !ready ? theme::kDim : a < kSpeechLow ? theme::kWarn : a > kSpeechHigh ? theme::kBad : theme::kGood;
+    SendMessageW(item(SPEECH), PBM_SETPOS, on && g_rade->sync ? (WPARAM)std::clamp((g_rade->speech.nowDb + 60) / 0.6f, 0.f, 100.f) : 0, 0);
+    theme::setColor(item(SPEECH), ready ? c : theme::kAccent);
+    setLook(SPEECHLBL, ready ? fmt(L"%s%s  average %.0f, peak %.0f dBFS", g_rade->sync ? L"" : L"Last: ", a < kSpeechLow ? L"LOW" : a > kSpeechHigh ? L"HIGH" : L"GOOD",
+                                   a, g_rade->speech.peakDb.load())
+                       : on && g_rade->sync ? std::wstring(L"measuring ...") : L"", c);
+}
 void poll() {
     pollRecording();
     float r = g_client ? g_client->rssi.load() : -999.f;
@@ -611,6 +624,7 @@ void poll() {
         if (hearing()) setLook(SYNCBIG, L"Sending to FreeDV", theme::kGood);
         else setLook(SYNCBIG, g_client ? L"Connecting" : L"Ready to connect", theme::kDim);
     }
+    pollSpeech();
     if (g_pipe && hearing()) {
         float p = g_pipe->peakDb;
         SendMessageW(item(LEVEL), PBM_SETPOS, (WPARAM)std::clamp((p + 60) / 0.6f, 0.f, 100.f), 0);
@@ -684,6 +698,8 @@ const struct { int id, left; const wchar_t* text; } kTips[] = {  // left: width 
     {RADEINFO, 0, L"What the RADE decoder is doing."},
     {SMETER, 94, L"Signal strength at the receiver."},
     {SMETERLBL, 0, L"Signal strength at the receiver. ADC OVERLOAD means strong signals are overloading it."},
+    {SPEECH, 94, L"Loudness of the decoded speech. It follows the sender's microphone level, not signal strength or Output gain, so use it to set your transmit audio."},
+    {SPEECHLBL, 0, L"Aim for GOOD while talking normally. LOW: raise the sender's microphone level. HIGH: lower it. It can't show distortion, so also check the levels in the sender's FreeDV."},
     {LEVEL, 94, L"Level of the sound being played."},
     {LEVELLBL, 0, L"Level of the sound being played. CLIPPING means it's too loud: lower Output gain."},
     {INFO, 0, L"Connection details. \"gaps\" counts breaks in the sound and should stay at 0. The other figures are for fault-finding."},
@@ -762,7 +778,7 @@ void build() {
     SendMessageW(item(LOG), EM_SETLIMITTEXT, 0, 0);
 
     // Right: what's happening, then the panadapter
-    card(m, L"Status", 724, 12, 644, 206);
+    card(m, L"Status", 724, 12, 644, 230);
     label(m, L"Not connected", 790, 16, 380, STATUS);
     theme::setColor(item(STATUS), theme::kDim);
     check(m, L"Auto frequency adjust", 1184, 16, 172, AUTOFREQ);
@@ -774,20 +790,23 @@ void build() {
     mk(m, theme::kMeter, L"", 0, 834, 144, 250, 8, SMETER);
     theme::setColor(item(SMETER), theme::kGood);
     label(m, L"", 1098, 134, 258, SMETERLBL);
-    label(m, L"Output level", 740, 158, 90);
-    mk(m, theme::kMeter, L"", 0, 834, 168, 250, 8, LEVEL);
-    label(m, L"", 1098, 158, 258, LEVELLBL);
-    label(m, L"", 740, 184, 616, INFO);
+    label(m, L"Speech level", 740, 158, 90);
+    mk(m, theme::kMeter, L"", 0, 834, 168, 250, 8, SPEECH);
+    label(m, L"", 1098, 158, 258, SPEECHLBL);
+    label(m, L"Output level", 740, 182, 90);
+    mk(m, theme::kMeter, L"", 0, 834, 192, 250, 8, LEVEL);
+    label(m, L"", 1098, 182, 258, LEVELLBL);
+    label(m, L"", 740, 208, 616, INFO);
     theme::setColor(item(RADEINFO), theme::kDim);
     theme::setColor(item(INFO), theme::kDim);
 
-    card(m, L"Panadapter", 724, 226, 644, 502);
-    check(m, L"Show panadapter", 836, 231, 142, PANON);
-    label(m, L"", 984, 231, 110, SPANLBL);
-    button(m, L"Zoom out", 1116, 231, 78, ZOOMOUT);
-    button(m, L"Zoom in", 1200, 231, 78, ZOOMIN);
-    button(m, L"Center", 1284, 231, 72, PANCENTRE);
-    g_pan.create(m, g_inst, g_font, S(736), S(266), S(620), S(430));
+    card(m, L"Panadapter", 724, 250, 644, 478);
+    check(m, L"Show panadapter", 836, 255, 142, PANON);
+    label(m, L"", 984, 255, 110, SPANLBL);
+    button(m, L"Zoom out", 1116, 255, 78, ZOOMOUT);
+    button(m, L"Zoom in", 1200, 255, 78, ZOOMIN);
+    button(m, L"Center", 1284, 255, 72, PANCENTRE);
+    g_pan.create(m, g_inst, g_font, S(736), S(290), S(620), S(406));
     hint(m, L"Click to tune. Drag the blue edges to set the bandwidth. Wheel zooms. Red line: dial frequency.", 740, 698, 616);
     g_zoom = std::clamp(_wtoi(getIni(L"zoom", L"12").c_str()), 0, kZoomMax);
     SendMessageW(item(PANON), BM_SETCHECK, getIni(L"panadapter", L"1") == L"1", 0);

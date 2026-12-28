@@ -40,6 +40,9 @@ Decoding and sending each remember their own device. Changes apply straight away
 **Panadapter:** click a signal to centre the passband on it, drag the blue edges to change the bandwidth, and use the
 mouse wheel to zoom. The red line is the dial frequency. Clicking tunes in 100 Hz steps; that is close enough for auto-tuning. Some Kiwis have few waterfalls; audio still works without one.
 
+**Speech level:** how loud the decoded speech is, before Output gain. It follows the sender's microphone level, whatever the signal
+strength, so use it to set transmit audio. GOOD is an average of -32 to -18 dBFS while talking. It can't show a clipped microphone.
+
 **Recording:** **Record** saves the received signal, before decoding, to `Documents\KiwiFreeDV recordings` as 16-bit WAV at the
 Kiwi's own rate (about 86 MB an hour). **Play recording...** puts a file back through the decoder, or on to the FreeDV app, as if
 it were live. The file name holds the frequency and sideband, which the Adjustment line needs. Retuning starts a new file.

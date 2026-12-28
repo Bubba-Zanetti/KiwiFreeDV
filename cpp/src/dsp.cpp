@@ -69,6 +69,33 @@ void SlowLeveler::process(std::vector<float>& x, double rate) {
     for (float& v : x) v *= g;
 }
 
+void SpeechMeter::reset() {
+    now_ = avg_ = loud_ = 0;
+    peak_ = 0;
+    nowDb = averageDb = peakDb = -120.f;
+    talking = 0;
+}
+
+void SpeechMeter::frame(const float* x, size_t n) {
+    double e = 0;
+    float pk = 0;
+    for (size_t i = 0; i < n; ++i) {
+        e += double(x[i]) * x[i];
+        pk = std::max(pk, std::abs(x[i]));
+    }
+    e /= n;
+    now_ += (e > now_ ? 0.3 : 0.05) * (e - now_);     // quick up, slower down, like a VU meter
+    loud_ = std::max(e, loud_ * 0.995);               // falls 2 dB a second, to follow a quieter talker
+    if (e > 1e-7 && e > loud_ * 0.01) {               // above -70 dBFS and within 20 dB of the loudest: talking
+        const unsigned k = ++talking;
+        peak_ = std::max(pk, peak_ * 0.997f);  // falls 2.6 dB a second, but holds through pauses
+        avg_ += std::max(1.0 / k, 1.0 / 300) * (e - avg_);  // over about 3 s of talking
+        averageDb = float(10 * std::log10(avg_));
+        peakDb = 20 * std::log10(std::max(peak_, 1e-6f));
+    }
+    nowDb = float(10 * std::log10(now_ + 1e-12));
+}
+
 double DriftController::update(double fill, double dt) {
     const double lim = 150e-6,  // real clocks differ by less, and RADE V2 can only follow 250 ppm
                   kp = 400e-6 / target_, ki = 0.1e-6 / target_;  // slow enough not to hunt

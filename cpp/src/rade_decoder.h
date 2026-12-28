@@ -25,6 +25,7 @@ public:
     std::atomic<bool> autoFreq{true};   // V2: follow the hint; when off, only signals within about 31 Hz lock
     std::atomic<bool> restart{false};   // set after retuning: forget the correction and start afresh
     std::atomic<unsigned> frames{0};    // decoded 10 ms speech frames
+    SpeechMeter speech;                 // level of the decoded speech, which follows the sender's microphone level
 private:
     void openModem();
     void reopenModem();

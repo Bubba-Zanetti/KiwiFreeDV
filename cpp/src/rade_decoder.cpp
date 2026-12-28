@@ -137,6 +137,7 @@ const std::vector<float>& RadeDecoder::process(const float* x, size_t n, double 
     if (restart.exchange(false) || (!autoFreq && shiftHz != 0)) {
         shiftHz = 0;
         reopenModem();
+        speech.reset();
         sync = false;
         mistune = 0;
     }
@@ -160,13 +161,14 @@ const std::vector<float>& RadeDecoder::process(const float* x, size_t n, double 
             snrDb = a.snr(r_);
             const float o = a.freq_offset(r_) + shiftHz;
             offsetHz = was ? offsetHz + 0.1f * (o - offsetHz) : o;  // steadies the reading
-            if (!was) a.sd_reset(s_);
+            if (!was) { a.sd_reset(s_); speech.reset(); }
         }
         mistune = a.mistune(r_);
         const int hint = sync || !autoFreq ? 0 : mistune.load();
         for (int k = 0; k + NB_FEAT <= got; k += NB_FEAT) {
             float pcm[SPEECH_FRAME];
             a.sd_frame(s_, &feat_[k], pcm);
+            speech.frame(pcm, SPEECH_FRAME);
             speech_.insert(speech_.end(), pcm, pcm + SPEECH_FRAME);
             ++frames;
         }

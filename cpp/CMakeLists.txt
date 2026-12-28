@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(KiwiFreeDV VERSION 1.3 LANGUAGES CXX RC)  # the version shown in the title bar; see CHANGELOG.md
+project(KiwiFreeDV VERSION 1.4 LANGUAGES CXX RC)  # the version shown in the title bar; see CHANGELOG.md
 configure_file(src/version.rc.in version.rc @ONLY)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

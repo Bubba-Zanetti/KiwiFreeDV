@@ -191,6 +191,7 @@ static int radeFile(const char* inName, const char* outName, double rate, double
     double dur = x.size() / rate;
     printf("%.0f Hz in: %.1f s, in sync %.0f%%, mean SNR %.1f dB, %.1f s speech decoded, rms %.3f, CPU %.1f%%, worst block %.1f ms (block lasts %.1f ms), first lock %.1f s, offset %+.0f Hz, last hint %+d\n",
            rate, dur, 100.0 * synced / blocks, synced ? snr / synced : 0.0, d.frames * 0.01, std::sqrt(e / all.size()), total / dur / 10, worst, 512000 / rate, firstSync, d.offsetHz.load(), hint);
+    printf("speech level: average %.1f dBFS, peak %.1f dBFS, talking %.1f s\n", d.speech.averageDb.load(), d.speech.peakDb.load(), d.speech.talking * 0.01);
     if (outName && !fopen_s(&f, outName, "wb")) {
         unsigned n = (unsigned)all.size() * 2, h[11] = {0x46464952, 36 + n, 0x45564157, 0x20746d66, 16, 0x10001, 16000, 32000, 0x100002, 0x61746164, n};
         fwrite(h, 4, 11, f);

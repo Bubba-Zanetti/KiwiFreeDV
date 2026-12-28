@@ -2,6 +2,10 @@
 
 For each new version, raise the number in `CMakeLists.txt` (`project(... VERSION ...)`) and add an entry here.
 
+## 1.4 (2026-12-28)
+
+- Speech level meter: shows how loud the decoded speech is, to help set the sender's microphone level.
+
 ## 1.3 (2026-12-28)
 
 - Decodes RADE V1 as well as RADE V2, on USB or LSB. Choose which under Output.

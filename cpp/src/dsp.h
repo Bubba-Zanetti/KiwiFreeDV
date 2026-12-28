@@ -29,6 +29,18 @@ private:
     double target_, power_ = 0;
 };
 
+// Loudness of speech: the average counts only the parts where someone is talking, so pauses don't lower it.
+class SpeechMeter {
+public:
+    void reset();
+    void frame(const float* x, size_t n);  // 10 ms
+    std::atomic<float> nowDb{-120.f}, averageDb{-120.f}, peakDb{-120.f};
+    std::atomic<unsigned> talking{0};      // frames counted in the average
+private:
+    double now_ = 0, avg_ = 0, loud_ = 0;
+    float peak_ = 0;
+};
+
 // PI controller that trims the resampling ratio to hold the FIFO near its target.
 class DriftController {
 public:
