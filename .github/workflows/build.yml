@@ -1,0 +1,52 @@
+# Builds KiwiFreeDV.exe on GitHub's Windows machines.
+# Every push to main that touches cpp/ builds it as a check (the exe is kept under the run's Artifacts).
+# Pushing a tag such as v1.6 also publishes a GitHub release with the exe and the manual.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths: ['cpp/**', '.github/workflows/build.yml']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S cpp -B cpp/build -A x64
+          cmake --build cpp/build --config Release --parallel
+          Copy-Item cpp/build/Release/KiwiFreeDV.exe KiwiFreeDV.exe
+
+      - name: Keep the exe with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: KiwiFreeDV
+          path: |
+            KiwiFreeDV.exe
+            KiwiFreeDV Manual.pdf
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $cmake = Get-Content cpp/CMakeLists.txt -Raw
+          if ($cmake -notmatch "VERSION $([regex]::Escape($version)) ") { throw "Tag $tag doesn't match the version in cpp/CMakeLists.txt" }
+          # Release notes: this version's entry in the changelog, plus what the app needs
+          $log = Get-Content cpp/CHANGELOG.md -Raw
+          $m = [regex]::Match($log, "(?ms)^## $([regex]::Escape($version)) .*?\r?\n(.*?)(?=^## |\z)")
+          $notes = "Download KiwiFreeDV.exe and run it; there is nothing to install. RADE decoding needs FreeDV 3.0 installed, because the app uses its librade.dll. Windows may say the publisher is unknown: choose More info, then Run anyway.`n`n## What's new in $version`n" + $m.Groups[1].Value.Trim()
+          Set-Content -Path notes.md -Value $notes
+          gh release create $tag KiwiFreeDV.exe "KiwiFreeDV Manual.pdf" --title "KiwiSDR FreeDV $version" --notes-file notes.md
