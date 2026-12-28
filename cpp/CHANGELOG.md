@@ -1,0 +1,23 @@
+# Changes
+
+For each new version, raise the number in `CMakeLists.txt` (`project(... VERSION ...)`) and add an entry here.
+
+## 1.2 (2026-12-28)
+
+- Help when the mouse rests on a control, a label or a reading.
+- Setup guide and manual as a PDF.
+- Fixed a stray mark beside the gain slider.
+
+## 1.1 (2026-12-28)
+
+- New dark look in the style of Windows 11.
+- Fits any screen: the window shrinks in proportion if it would be too big, and opens in the middle.
+- Large sync, SNR and adjustment readouts, now above the panadapter. The adjustment turns green when you are on frequency.
+
+## 1.0 (2026-12-27)
+
+First numbered version. Earlier builds had no number.
+
+- Version number in the title bar and in the exe's file properties.
+- Auto frequency adjust switch: decodes RADE V2 signals up to about 90 Hz off frequency.
+- Adjustment line: how far to move the transmitter, in Hz and ppm.

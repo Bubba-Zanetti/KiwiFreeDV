@@ -1,0 +1,9 @@
+# Build output; the finished app belongs in a GitHub release, not in the source
+cpp/build/
+*.exe
+*.zip
+dist/
+__pycache__/
+.venv/
+# Recordings made while testing
+*.wav

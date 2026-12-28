@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Kiwi FreeDV Feeder 1.2: Setup Guide and Manual</title><style>
+@page{size:A4;margin:18mm 18mm 20mm;@bottom-left{content:"Kiwi FreeDV Feeder 1.2";font:8.5pt "Segoe UI";color:#667}@bottom-right{content:counter(page) " / " counter(pages);font:8.5pt "Segoe UI";color:#667}}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact}
+body{font:10.3pt/1.5 "Segoe UI",sans-serif;color:#1c2430;margin:0}
+h1{font-size:27pt;line-height:1.15;margin:0 0 6px;font-weight:600}
+h2{font-size:19pt;font-weight:600;margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid #0b7fab;break-before:page;break-after:avoid}
+h3{font-size:12.8pt;font-weight:600;margin:20px 0 5px;color:#075f82;break-after:avoid}
+p{margin:0 0 8px;orphans:3;widows:3} .lead{font-size:12pt;color:#465264;margin-bottom:14px}
+ul,ol{margin:0 0 10px;padding-left:20px} li{margin-bottom:5px;break-inside:avoid} ol.steps>li{margin-bottom:9px}
+img{display:block;width:100%;border-radius:5px} figure{margin:12px 0;break-inside:avoid;position:relative} figcaption{font-size:9pt;color:#5a6676;margin-top:5px}
+.shot{position:relative;width:85%;margin-left:10px} .dot{position:absolute;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;background:#ffb000;color:#000;font:700 10pt/19px "Segoe UI";text-align:center}
+.n{display:inline-block;width:19px;height:19px;border-radius:50%;background:#ffb000;color:#000;font:700 10pt/19px "Segoe UI";text-align:center;margin-right:6px}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:9.6pt;table-layout:fixed} thead{display:table-header-group} tr{break-inside:avoid}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid #0b7fab;padding:5px 8px 5px 0} td{vertical-align:top;border-bottom:1px solid #d9dfe6;padding:6px 10px 6px 0}
+.note{background:#eaf5fa;border-radius:5px;padding:9px 13px;margin:12px 0;break-inside:avoid}
+code{font:9.3pt Consolas,monospace;background:#eef1f4;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.toc td:last-child{color:#465264} a{color:#075f82;text-decoration:none}
+
+.cover{background:#10212e;color:#fff;border-radius:8px;padding:24px 28px 20px;margin-bottom:16px;border-bottom:5px solid #ffb000}
+.cover h1{font-size:30pt;margin:0 0 4px} .cover .lead{color:#c9d8e3;margin:0}
+.contents{columns:2;column-gap:14px;margin-top:14px} .contents section{background:#f3f7fa;border-top:3px solid #0b7fab;border-radius:5px;padding:7px 13px 6px;margin-bottom:10px;break-inside:avoid}
+.contents a{display:flex;justify-content:space-between;color:#1c2430;font-size:9pt;line-height:1.4;padding:1px 0} .contents a:first-child{font-weight:600;font-size:11pt;color:#075f82;padding-bottom:4px}
+thead th{background:#eaf5fa} th:first-child,td:first-child{padding-left:8px} td:first-child{font-weight:600} tbody tr:nth-child(even) td{background:#f8fafb}
+.note{border-left:4px solid #0b7fab}
+</style></head><body>
+<div class="cover"><h1>Kiwi FreeDV Feeder</h1>
+<p class="lead">Setup guide, features and operating manual. Version 1.2 for Windows.</p></div>
+<p>Hear your own FreeDV <b>RADE V2</b> transmission the way a distant station receives it. The app connects to a KiwiSDR receiver of your choice over the internet, decodes your signal and plays the speech. It also tells you how far off frequency your transmitter is.</p>
+<figure><img src="main_rgb.png" alt="The main window"><figcaption>The app connected to a KiwiSDR on 40 metres.</figcaption></figure>
+<!-- Page numbers here are typed in. Check them if an edit moves a section. -->
+<div class="contents"><section><a href="#setup"><span>Part 1: Setup guide</span><span>2</span></a><a href="#s1"><span>What you need</span><span>2</span></a><a href="#s2"><span>First start</span><span>2</span></a><a href="#s3"><span>Choose a receiver</span><span>2</span></a><a href="#s4"><span>Your first test</span><span>3</span></a><a href="#s5"><span>Transmitting with FreeDV on the same PC</span><span>3</span></a></section>
+<section><a href="#features"><span>Part 2: Features</span><span>4</span></a><a href="#s6"><span>Receiving</span><span>4</span></a><a href="#s7"><span>Frequency checking</span><span>4</span></a><a href="#s8"><span>Finding receivers</span><span>4</span></a><a href="#s9"><span>Display and convenience</span><span>4</span></a><a href="#s10"><span>What it doesn't do</span><span>4</span></a></section>
+<section><a href="#manual"><span>Part 3: Operating manual</span><span>5</span></a><a href="#s11"><span>KiwiSDR</span><span>5</span></a><a href="#s12"><span>Tuning</span><span>5</span></a><a href="#s13"><span>Audio output</span><span>6</span></a><a href="#s14"><span>Connect</span><span>6</span></a><a href="#s15"><span>Log</span><span>6</span></a><a href="#s16"><span>Status</span><span>6</span></a><a href="#s17"><span>Panadapter</span><span>7</span></a><a href="#s18"><span>Checking your transmit frequency</span><span>8</span></a><a href="#s19"><span>Using the FreeDV app for other modes</span><span>8</span></a><a href="#s20"><span>Running it alongside the FreeDV app</span><span>8</span></a><a href="#s21"><span>Your settings</span><span>8</span></a></section>
+<section><a href="#trouble"><span>Part 4: Troubleshooting</span><span>9</span></a><a href="#s22"><span>About this app</span><span>9</span></a></section>
+</div>
+
+<h2 id="setup">Part 1: Setup guide</h2>
+<h3 id="s1">What you need</h3>
+<ul><li>A PC with 64-bit Windows 10 or 11 and an internet connection.</li>
+<li><b>FreeDV 3.0</b>, installed in its normal place under <code>C:\Program Files</code>. It doesn't have to be running. The app uses FreeDV's RADE decoder file, <code>librade.dll</code>.</li>
+<li>Headphones or speakers.</li>
+<li>A station that can transmit FreeDV RADE V2, if you want to check your own signal.</li></ul>
+<p>There is no installer. The app is one file, <code>KiwiFreeDV.exe</code>, and it runs from any folder. VoiceMeeter isn't needed for normal use.</p>
+<h3 id="s2">First start</h3>
+<ol class="steps"><li>Copy <code>KiwiFreeDV.exe</code> to a folder you can find again, such as Documents, and double-click it.</li>
+<li>Windows may warn about an unknown publisher, because the file isn't digitally signed. If you got it from someone you trust, choose <b>More info</b>, then <b>Run anyway</b>.</li>
+<li>Under <b>Audio output</b>, leave Output on <b>Decode RADE V2 here and play the speech</b>.</li>
+<li>Choose your headphones or speakers in <b>Device</b> and press <b>Test sound</b>. You should hear a tone. If not, choose another device and try again.</li></ol>
+<h3 id="s3">Choose a receiver</h3>
+<ol class="steps"><li>Type your transmit frequency in <b>Frequency kHz</b>, for example <code>7177.000</code>. The list then shows only receivers that cover it.</li>
+<li>Press <b>Public list...</b> and type your grid square in <b>My grid</b>. The nearest receivers move to the top.</li>
+<li>Double-click a receiver, or select it and press <b>Use this Kiwi</b>.</li></ol>
+<figure style="width:62%"><img src="list_c.png" alt="The list of public receivers"><figcaption>The public list, sorted by distance from an example grid square.</figcaption></figure>
+<div class="note"><b>Which one to pick?</b> Look for a good SNR figure and free places under Users. The nearest receiver isn't always best: on HF, one a few hundred kilometres away often hears you better than one in the next suburb.</div>
+<h3 id="s4">Your first test</h3>
+<ol class="steps"><li>Set <b>USB</b> or <b>LSB</b> to match your transmitter. They must match, or nothing decodes.</li>
+<li>Check that <b>Auto frequency adjust</b> is ticked and <b>Output gain</b> is at +0 dB.</li>
+<li>Press <b>Connect</b> and wait for the Status card to say <b>Listening</b>.</li>
+<li>Wear headphones, so your microphone doesn't pick up the decoded speech.</li>
+<li>Check that the frequency is clear, then transmit RADE V2 and talk for 15 to 20 seconds.</li>
+<li>The display should change to <b>In sync</b> within about five seconds, and you'll hear yourself a second or two late.</li></ol>
+
+<h3 id="s5">Transmitting with FreeDV on the same PC</h3>
+<p>FreeDV transmits, and this app plays what the distant receiver hears. VoiceMeeter isn't needed.</p>
+<figure><svg viewBox="0 0 760 356" width="90%" style="display:block;margin:0 auto" role="img" aria-label="Block diagram: microphone to FreeDV to radio, over the air to the KiwiSDR, by internet to Kiwi FreeDV Feeder, then to headphones" font-family="Segoe UI" font-size="13" fill="#1c2430">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10z" fill="#075f82"/></marker></defs>
+<rect x="250" y="8" width="220" height="340" rx="8" fill="#f6f8fa" stroke="#8a97a6" stroke-dasharray="5 4"/>
+<text x="360" y="32" text-anchor="middle" fill="#465264">Your Windows PC</text>
+<g fill="#eaf5fa" stroke="#0b7fab" stroke-width="1.5"><rect x="265" y="50" width="190" height="110" rx="6"/><rect x="265" y="240" width="190" height="90" rx="6"/></g>
+<g fill="#fff" stroke="#465264" stroke-width="1.5"><rect x="10" y="60" width="140" height="50" rx="6"/><rect x="10" y="255" width="140" height="60" rx="6"/><rect x="620" y="50" width="130" height="110" rx="6"/><rect x="620" y="240" width="130" height="90" rx="6"/></g>
+<g text-anchor="middle"><g font-weight="600" font-size="14"><text x="80" y="90">Microphone</text><text x="80" y="282">Headphones</text><text x="360" y="101">FreeDV app</text><text x="360" y="281">Kiwi FreeDV Feeder</text><text x="685" y="101">Your radio</text><text x="685" y="281">KiwiSDR</text></g>
+<g fill="#465264"><text x="80" y="300">or speakers</text><text x="360" y="121">transmits RADE V2</text><text x="360" y="301">decodes RADE V2</text><text x="685" y="121">and antenna</text><text x="685" y="301">distant receiver</text></g></g>
+<g fill="none" stroke="#075f82" stroke-width="1.6"><path d="M150 85H264" marker-end="url(#ah)"/><path d="M455 78H619" marker-end="url(#ah)"/><path d="M620 112H456" marker-end="url(#ah)"/><path d="M455 146H619" marker-end="url(#ah)"/><path d="M685 160V239" stroke-dasharray="6 4" marker-end="url(#ah)"/><path d="M620 270H456" marker-end="url(#ah)"/><path d="M455 306H619" marker-end="url(#ah)"/><path d="M265 285H151" marker-end="url(#ah)"/><path d="M300 160V204H80V254" marker-end="url(#ah)"/></g>
+<g text-anchor="middle" font-size="12"><text x="200" y="79">Your voice</text><text x="545" y="72">Transmit audio</text><text x="545" y="106">Receive audio</text><text x="545" y="140">PTT / CAT control</text><text x="545" y="264">Signal, by internet</text><text x="545" y="300">Frequency, sideband</text><text x="200" y="279">Decoded speech</text><text x="165" y="198">FreeDV receive audio</text></g>
+<text x="676" y="204" text-anchor="end" font-size="12">RADE V2 over the air</text>
+</svg><figcaption>What connects to what. The arrows show which way the sound, signal or control goes.</figcaption></figure>
+<table><colgroup><col style="width:27%"><col style="width:73%"></colgroup><thead><tr><th>In FreeDV</th><th>Set it to</th></tr></thead><tbody>
+<tr><td>Microphone</td><td>Your PC or headset microphone.</td></tr>
+<tr><td>To Radio, From Radio</td><td>The radio's own sound device, often called "USB Audio CODEC". An SDR program may need virtual audio cables instead.</td></tr>
+<tr><td>PTT</td><td>Whatever your radio uses: CAT, a serial port or VOX.</td></tr>
+<tr><td>Mode</td><td>RADE V2.</td></tr></tbody></table>
+<p>In this app, set <b>Output</b> to <b>Decode RADE V2 here and play the speech</b>, and <b>Device</b> to your headphones or speakers. Then follow "Your first test".</p>
+<div class="note"><b>Keep it off the air.</b> Never set this app's Device to the radio's sound device, or the decoded speech could be transmitted. Check that the radio hasn't become the Windows default output either, or system sounds could go out too. Headphones are safest, as a microphone can pick up speakers.</div>
+<h2 id="features">Part 2: Features</h2>
+<h3 id="s6">Receiving</h3>
+<ul><li>Built-in RADE V2 decoder, so the FreeDV app doesn't need to be open.</li><li>Connects to public KiwiSDR receivers, and to private ones with a password.</li><li>USB and LSB, with RADE V2 bandwidths from 1.1 to 2 kHz, wider presets, and custom settings.</li><li>The Kiwi's noise reduction, noise blanker and squelch are switched off, because they can damage digital signals. Its AGC is off unless you tick it.</li><li>Analog listen, to hear the raw signal at any time.</li></ul>
+<h3 id="s7">Frequency checking</h3>
+<ul><li>Auto frequency adjust decodes signals up to about 90 Hz off frequency.</li><li>The Adjustment line says which way to move your transmitter, in Hz and in parts per million (ppm).</li><li>The last reading stays on screen after you stop transmitting.</li></ul>
+<h3 id="s8">Finding receivers</h3>
+<ul><li>Public list with search, and sorting by distance, SNR, number of users, name or location.</li><li>Distance is worked out from your Maidenhead grid square.</li><li>Receivers whose owners don't accept apps are left out.</li></ul>
+<h3 id="s9">Display and convenience</h3>
+<ul><li>Live spectrum and waterfall, with click to tune, drag to set the bandwidth, and zoom.</li><li>Large sync and SNR readouts, signal and audio level meters, and a log with times.</li><li>Help when you rest the mouse on a control, label or reading.</li><li>Always on top, automatic reconnection, and remembered settings and recent receivers.</li><li>Fits itself to your screen size and Windows scaling.</li></ul>
+<h3 id="s10">What it doesn't do</h3>
+<ul><li>It only receives. It never controls or keys your transmitter.</li><li>It decodes RADE V2 only. For RADE V1, 700D, 700E or 1600, it can pass the audio to the FreeDV app instead (see Part 3).</li></ul>
+
+<h2 id="manual">Part 3: Operating manual</h2>
+<figure><div class="shot"><img src="main_rgb.png" alt="The main window with numbered areas"><b class="dot" style="left:0.08%;top:6.17%">1</b><b class="dot" style="left:0.08%;top:26.24%">2</b><b class="dot" style="left:0.08%;top:41.77%">3</b><b class="dot" style="left:0.08%;top:61.35%">4</b><b class="dot" style="left:0.08%;top:67.09%">5</b><b class="dot" style="left:52.02%;top:4.26%">6</b><b class="dot" style="left:52.02%;top:32.48%">7</b></div><figcaption>The numbers match the sections below. In the app, rest the mouse on any control, label or reading for a short explanation.</figcaption></figure>
+<h3 id="s11"><span class="n">1</span>KiwiSDR</h3>
+<table><colgroup><col style="width:27%"><col style="width:73%"></colgroup><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody><tr><td>Address</td><td>The receiver to use. Type it, paste its web link, or open the drop-down for recent ones.</td></tr><tr><td>Public list...</td><td>Finds a receiver by distance, SNR, users, name or location.</td></tr><tr><td>Open in browser</td><td>Opens the same receiver and frequency in your web browser.</td></tr><tr><td>Password</td><td>Only for private receivers. Leave it blank for public ones.</td></tr><tr><td>Time-limit password</td><td>Only if the owner gave you one to get past their listening time limit.</td></tr><tr><td>Name on Kiwi</td><td>The name the receiver shows for you. Your callsign is a courteous choice.</td></tr></tbody></table>
+<h3 id="s12"><span class="n">2</span>Tuning</h3>
+<table><colgroup><col style="width:27%"><col style="width:73%"></colgroup><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody><tr><td>Frequency kHz</td><td>Your transmitter's dial frequency. Press Enter or <b>Tune</b> to apply it.</td></tr><tr><td>USB / LSB</td><td>Must match your transmitter. It changes straight away.</td></tr><tr><td>Bandwidth</td><td>Ready-made widths. The RADE V2 ones are centred on the signal. Medium is a good start; try a narrower one if there's interference close by.</td></tr><tr><td>Passband Hz</td><td>The exact lower and upper limits, if no preset suits.</td></tr><tr><td>Kiwi AGC, Gain</td><td>The receiver's own gain. Normally leave AGC unticked and Gain at 50. If strong signals overload, lower Gain.</td></tr></tbody></table>
+<h3 id="s13"><span class="n">3</span>Audio output</h3>
+<table><colgroup><col style="width:27%"><col style="width:73%"></colgroup><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody><tr><td>Output</td><td><b>Decode RADE V2 here</b> is normal use. <b>Send the Kiwi's audio to the FreeDV app</b> is for other modes. Each remembers its own device.</td></tr><tr><td>Analog listen</td><td>Plays the raw signal instead of decoded speech. A RADE signal sounds like a rough hiss or buzz. Decoding carries on behind it. Press it again to go back.</td></tr><tr><td>Device, Refresh</td><td>Where the sound goes. Press Refresh if you've just plugged something in.</td></tr><tr><td>Output gain</td><td>Volume. Start at +0 dB, and lower it if you see CLIPPING.</td></tr><tr><td>Buffer ms</td><td>Protection against internet hiccups. Raise it if <b>gaps</b> keeps climbing. Higher values add delay.</td></tr><tr><td>Test sound</td><td>Plays a tone on the chosen device.</td></tr></tbody></table>
+<h3 id="s14"><span class="n">4</span>Connect</h3>
+<table><colgroup><col style="width:27%"><col style="width:73%"></colgroup><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody><tr><td>Connect, Disconnect</td><td>Starts and stops receiving. Please disconnect when you finish, as each receiver has only a few places.</td></tr><tr><td>Reconnect if the connection drops</td><td>Tries again up to eight times after a network fault. It doesn't reconnect after a receiver's own time limit.</td></tr><tr><td>Always on top</td><td>Keeps the window in front of your radio software.</td></tr></tbody></table>
+<h3 id="s15"><span class="n">5</span>Log</h3><p>A record with times of connections, tuning changes and frequency readings.</p>
+<h3 id="s16"><span class="n">6</span>Status</h3>
+<figure><img src="status.png" alt="The Status card showing In sync"><figcaption>A decoded signal that is 60 Hz high. This picture was made with a test recording.</figcaption></figure>
+<div style="break-inside:avoid"><table><colgroup><col style="width:27%"><col style="width:73%"></colgroup><thead><tr><th>Display</th><th>Meaning</th></tr></thead><tbody><tr><td>Listening</td><td>Connected, with no RADE V2 signal heard yet.</td></tr><tr><td>Off frequency</td><td>A RADE V2 signal is there, but too far off to decode yet. With Auto frequency adjust on, this usually clears within a few seconds.</td></tr><tr><td>In sync</td><td>Decoding. You should hear speech.</td></tr><tr><td>SNR</td><td>Signal quality at the receiver. Higher is better.</td></tr><tr><td>Adjustment</td><td>How far to move your transmitter. Yellow means it needs moving; green means it's within about 2 Hz.</td></tr><tr><td>Signal</td><td>Strength at the receiver. <b>ADC OVERLOAD</b> means the receiver itself is overloaded by strong signals.</td></tr><tr><td>Output level</td><td>Level of the sound being played. <b>CLIPPING</b> means it's too loud.</td></tr><tr><td>gaps</td><td>Breaks in the sound. This should stay at 0.</td></tr></tbody></table></div>
+<h3 id="s17"><span class="n">7</span>Panadapter</h3>
+<figure style="width:80%"><img src="pan.png" alt="The panadapter"><figcaption>The red line is the dial frequency. The blue area is what the receiver is listening to.</figcaption></figure>
+<ul><li><b>Click</b> a signal to tune to it, in 100 Hz steps.</li><li><b>Drag</b> either blue edge to change the bandwidth.</li><li>Turn the <b>mouse wheel</b>, or use the Zoom buttons, to see more or less of the band. <b>Center</b> brings the view back to your frequency.</li><li>Some receivers have few waterfalls to share. If none is free, the sound still works.</li><li><b>Show panadapter</b> takes effect the next time you connect.</li></ul>
+<h3 id="s18" style="break-before:page">Checking your transmit frequency</h3>
+<ol class="steps"><li>Let your radio warm up for 20 to 30 minutes.</li>
+<li>Set the app and your transmitter to exactly the same frequency and sideband.</li>
+<li>Transmit RADE V2 for 15 to 20 seconds, then read the Adjustment line.</li>
+<li>Repeat with a <b>second receiver</b>. If both give about the same figure, your transmitter is off. If they disagree, one of the receivers may be off.</li>
+<li>Move your dial by the amount shown, or use the ppm figure to correct the calibration in your radio or its software. Programs differ on whether to enter it as plus or minus, so test again afterwards.</li></ol>
+<div class="note"><b>In sync, but the speech is garbled?</b> A signal more than about 90 Hz off can lock at the wrong place, 125 Hz away. Ignore the Adjustment line in that case. Move your transmitter 50 Hz one way and try again, then the other way if that didn't help.</div>
+<h3 id="s19">Using the FreeDV app for other modes</h3>
+<p>This needs a virtual audio cable, such as VoiceMeeter or VB-CABLE, to carry the sound between the two programs.</p>
+<ol class="steps"><li>Set Output to <b>Send the Kiwi's audio to the FreeDV app</b>.</li><li>Set Device to the input side of the virtual cable.</li><li>In FreeDV, set <b>From Radio</b> to the output side of the same cable, and choose the mode.</li><li>Turn off FreeDV's PTT control while you do this, so it can't key your radio by accident.</li></ol>
+<h3 id="s20">Running it alongside the FreeDV app</h3>
+<p>This app and FreeDV can run at the same time. Both use <code>librade.dll</code>, normally the same file in FreeDV's folder, but each program loads it into its own memory and they share no decoder state.</p>
+<ul><li><b>Audio:</b> This app has no sound input, as its signal comes over the internet. When it decodes the speech itself, choose a <b>Device</b> that isn't carrying FreeDV's radio audio. In VoiceMeeter, use a different strip.</li>
+<li><b>CPU:</b> Decoding is light work. In a test on a recent laptop, two decoders at once each used about 1% of one core.</li>
+<li><b>Updates:</b> Close this app before you update or reinstall FreeDV. Disconnecting isn't enough: once it has decoded, it holds <code>librade.dll</code> until you close it, and Windows won't replace a file in use. A new FreeDV may also change the DLL; this app needs version 2.5 or a later 2.x, and tells you if it can't use the one it finds.</li></ul>
+<h3 id="s21">Your settings</h3>
+<p>Settings are kept in <code>%APPDATA%\KiwiFreeDV\settings.ini</code>. Kiwi passwords are stored there as plain text, so don't share that file. To start afresh, close the app and delete it. To remove the app, delete that folder and <code>KiwiFreeDV.exe</code>.</p>
+
+<h2 id="trouble">Part 4: Troubleshooting</h2>
+<table><colgroup><col style="width:34%"><col style="width:66%"></colgroup><thead><tr><th>Problem</th><th>What to try</th></tr></thead><tbody><tr><td>A message says librade.dll is needed</td><td>Install FreeDV 3.0. If it's installed somewhere unusual, copy <code>librade.dll</code> from its <code>bin</code> folder and put it next to <code>KiwiFreeDV.exe</code>.</td></tr><tr><td>A receiver won't connect</td><td>If its address contains <code>proxy.kiwisdr.com</code>, change <code>proxy</code> to <code>proxy2</code>, for example <code>21996.proxy2.kiwisdr.com</code>. Many receivers have moved there and the public list is out of date. Otherwise try another receiver.</td></tr><tr><td>"No free channel for apps"</td><td>The owner limits how many apps can connect. Try later, or choose another receiver.</td></tr><tr><td>It stops with a time limit message</td><td>That's the owner's listening limit. Choose another receiver.</td></tr><tr><td>No sound, even from Test sound</td><td>Choose another Device, and check the Windows volume.</td></tr><tr><td>Test sound works, but there's no speech</td><td>That's normal until the display says In sync. Press Analog listen to check that the receiver can hear you.</td></tr><tr><td>It stays on Listening while you transmit</td><td>Check the frequency and sideband. Check that you're sending RADE <b>V2</b>, not V1. Look for your signal on the panadapter. If it isn't there, try another receiver.</td></tr><tr><td>It stays on Off frequency</td><td>Tick Auto frequency adjust, or move your transmitter as the Adjustment line says.</td></tr><tr><td>In sync, but the speech is garbled</td><td>You may be more than 90 Hz off. See the note in "Checking your transmit frequency".</td></tr><tr><td>Speech is distorted, with CLIPPING shown</td><td>Lower Output gain to +0 dB or less.</td></tr><tr><td>Speech breaks up</td><td>If gaps is climbing, raise Buffer ms. If SNR is low, the signal is weak: try another receiver.</td></tr><tr><td>No panadapter</td><td>All of the receiver's waterfalls may be in use. The sound still works.</td></tr><tr><td>The text is small</td><td>The window shrinks to fit small screens. Use a larger or higher-resolution screen if you can.</td></tr></tbody></table>
+<h3 id="s22">About this app</h3>
+<p>Licensed under GPL 2.0 or later. RADE decoding uses the FreeDV project's rade_c library. The receivers belong to volunteers around the world who share them for free, so please use them considerately.</p>
+</body></html>
