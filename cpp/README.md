@@ -41,7 +41,8 @@ Decoding and sending each remember their own device. Changes apply straight away
 mouse wheel to zoom. The red line is the dial frequency. Clicking tunes in 100 Hz steps; that is close enough for auto-tuning. Some Kiwis have few waterfalls; audio still works without one.
 
 **Speech level:** how loud the decoded speech is, before Output gain. It follows the sender's microphone level, whatever the signal
-strength, so use it to set transmit audio. GOOD is an average of -32 to -18 dBFS while talking. It can't show a clipped microphone.
+strength, so use it to set transmit audio. GOOD is an average of -32 to -20 dBFS while talking, centred on
+the -26 LUFS that FreeDV's transmit AGC aims for. It can't show a clipped microphone or how hard the transmitter is driven.
 
 **Recording:** **Record** saves the received signal, before decoding, to `Documents\KiwiFreeDV recordings` as 16-bit WAV at the
 Kiwi's own rate (about 86 MB an hour). **Play recording...** puts a file back through the decoder, or on to the FreeDV app, as if

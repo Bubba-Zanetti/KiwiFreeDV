@@ -2,6 +2,11 @@
 
 For each new version, raise the number in `CMakeLists.txt` (`project(... VERSION ...)`) and add an entry here.
 
+## 1.5 (2026-12-28)
+
+- Speech level: GOOD is now centred on -26, the loudness FreeDV's own transmit AGC aims for (-32 to -20).
+- Manual: how to set microphone level and transmitter drive, from FreeDV's published advice.
+
 ## 1.4 (2026-12-28)
 
 - Speech level meter: shows how loud the decoded speech is, to help set the sender's microphone level.

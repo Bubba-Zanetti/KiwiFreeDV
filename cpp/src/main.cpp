@@ -568,8 +568,8 @@ void pollRecording() {
     setText(RECINFO, g_rec.active() ? L"Recording " + clock(g_rec.seconds()) : L"");
 }
 // The decoded speech is as loud as the sender's microphone made it, however strong the signal is.
-// These limits suit FreeDV's own encoder: speech peaking just below full scale averages about -20 to -25 dBFS.
-constexpr float kSpeechLow = -32, kSpeechHigh = -18;
+// FreeDV's transmit AGC aims for -26 LUFS. Ten voices sent at that level read -24 to -28 here, in V1 and V2.
+constexpr float kSpeechLow = -32, kSpeechHigh = -20;
 void pollSpeech() {
     const bool on = g_rade && hearing(), ready = on && g_rade->speech.talking >= 100;  // 1 s of talking
     const float a = on ? g_rade->speech.averageDb.load() : 0.f;
@@ -702,7 +702,7 @@ const struct { int id, left; const wchar_t* text; } kTips[] = {  // left: width 
     {SMETER, 94, L"Signal strength at the receiver."},
     {SMETERLBL, 0, L"Signal strength at the receiver. ADC OVERLOAD means strong signals are overloading it."},
     {SPEECH, 94, L"Loudness of the decoded speech. It follows the sender's microphone level, not signal strength or Output gain, so use it to set your transmit audio."},
-    {SPEECHLBL, 0, L"Aim for GOOD while talking normally. LOW: raise the sender's microphone level. HIGH: lower it. It can't show distortion, so also check the levels in the sender's FreeDV."},
+    {SPEECHLBL, 0, L"Aim for GOOD while talking normally. FreeDV's own AGC aims for an average near -26. LOW: raise the sender's microphone level. HIGH: lower it. It can't show distortion or transmitter drive."},
     {LEVEL, 94, L"Level of the sound being played."},
     {LEVELLBL, 0, L"Level of the sound being played. CLIPPING means it's too loud: lower Output gain."},
     {INFO, 0, L"Connection details. \"gaps\" counts breaks in the sound and should stay at 0. The other figures are for fault-finding."},
