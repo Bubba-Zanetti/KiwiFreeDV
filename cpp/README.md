@@ -5,16 +5,17 @@ One small `KiwiFreeDV.exe`: no Python, nothing to install except FreeDV 3.0 (see
 
 ## Two ways to use it (the "Output" box)
 
-**Decode RADE V2 here and play the speech.** The simple one: no FreeDV app and no VoiceMeeter routing.
+**Decode RADE V2 here, or RADE V1 here, and play the speech.** The simple one: no FreeDV app and no VoiceMeeter routing.
 Pick the device you want to *hear* the speech on. If ArcturusSDR's microphone path can hear that device,
 wear headphones. The status area shows sync, SNR and frequency offset. RADE V2 itself only locks within about 31 Hz, so the
 app corrects errors of up to about 90 Hz by itself. **Auto frequency adjust** in the status area switches that off.
 Either way, the **Adjustment** line says how far to move your transmitter, and stays there after the signal ends.
 It assumes the Kiwi itself is on frequency. If
 you're further off than that, RADE can show IN SYNC at the wrong frequency (125 Hz away) with garbled
-speech, so tune closer. Only RADE V2 is decoded here, not RADE V1, 700D, 700E or 1600.
+speech, so tune closer. RADE V1 finds signals within about 50 Hz by itself. Choose the version that is being sent; V1 and V2 can't
+decode each other. 700D, 700E and 1600 aren't decoded here.
 
-You hear nothing until a RADE V2 signal locks. To check the audio, press **Test sound**, or press **Analog listen** to hear
+You hear nothing until a RADE signal locks. To check the audio, press **Test sound**, or press **Analog listen** to hear
 the raw signal; it switches instantly, and decoding carries on in the background so the sync status keeps updating.
 
 **Send the Kiwi's audio to the FreeDV app.** For other modes. On this PC:
@@ -24,7 +25,7 @@ the raw signal; it switches instantly, and decoding carries on in the background
 - FreeDV must only listen: turn off its PTT control, and don't press PTT. Its "To Radio" output shouldn't be
   AUX, or it would be fed back to its own input.
 
-Each choice remembers its own device. Changes apply straight away, even while connected.
+Decoding and sending each remember their own device. Changes apply straight away, even while connected.
 
 ## Using it
 
@@ -38,6 +39,10 @@ Each choice remembers its own device. Changes apply straight away, even while co
 
 **Panadapter:** click a signal to centre the passband on it, drag the blue edges to change the bandwidth, and use the
 mouse wheel to zoom. The red line is the dial frequency. Clicking tunes in 100 Hz steps; that is close enough for auto-tuning. Some Kiwis have few waterfalls; audio still works without one.
+
+**Recording:** **Record** saves the received signal, before decoding, to `Documents\KiwiFreeDV recordings` as 16-bit WAV at the
+Kiwi's own rate (about 86 MB an hour). **Play recording...** puts a file back through the decoder, or on to the FreeDV app, as if
+it were live. The file name holds the frequency and sideband, which the Adjustment line needs. Retuning starts a new file.
 
 **Kiwi processing:** noise reduction, noise blanker, de-emphasis, squelch and AGC are all switched off. The app does its
 own slow levelling instead. If strong signals overload, lower "Gain" next to "Kiwi AGC"; "Kiwi AGC" can be ticked if you want it.
@@ -53,7 +58,7 @@ each program loads it into its own memory. They share no decoder state, so neith
 - **Audio:** this app has no sound input, because its signal comes over the internet; only its **Device** matters. When it
   decodes the speech itself, choose a Device that isn't carrying FreeDV's radio audio (in VoiceMeeter, a different strip).
   When it sends the Kiwi's audio to FreeDV, the two share a cable on purpose.
-- **CPU:** decoding is light work. In a test on a recent laptop, two decoders running at once each needed about 1% of one core.
+- **CPU:** decoding is light work. In a test on a recent laptop, two decoders running at once each needed about 1% of one core. RADE V1 takes about twice that.
 - **Updates:** close this app before updating or reinstalling FreeDV. Disconnecting isn't enough: once it has started
   decoding, it holds `librade.dll` until you close it, and Windows won't replace a file that's in use. A new FreeDV may also
   bring a changed `librade.dll`; see the versions accepted below.

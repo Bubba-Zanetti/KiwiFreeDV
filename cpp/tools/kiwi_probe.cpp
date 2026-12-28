@@ -4,6 +4,7 @@
 //   kiwi_probe meter <device text> <seconds>           shows the loudest level playing on a device
 //   kiwi_probe tone <device text> <seconds>            plays a quiet tone and checks what the device received
 //   kiwi_probe rade <8 kHz mono wav> [out.wav] [rate] [level dB] [off = no auto frequency]   decodes a RADE V2 recording
+//   kiwi_probe rade1 <...>                             the same for RADE V1
 //   kiwi_probe run <address> <khz> <usb|lsb> <seconds> [device text] [password] [manual gain]
 //   kiwi_probe pan <address> <khz> <seconds>           checks the waterfall stream
 #include <windows.h>
@@ -155,7 +156,7 @@ static int run(int c, char** v) {
 }
 
 // Decodes an 8 kHz mono WAV, optionally shifted to 12 kHz first as a Kiwi would deliver it.
-static int radeFile(const char* inName, const char* outName, double rate, double levelDb, bool autoFreq) {
+static int radeFile(const char* inName, const char* outName, double rate, double levelDb, bool autoFreq, int version) {
     FILE* f = nullptr;
     if (fopen_s(&f, inName, "rb")) throw std::runtime_error("can't open the WAV");
     fseek(f, 44, SEEK_SET);
@@ -165,7 +166,7 @@ static int radeFile(const char* inName, const char* outName, double rate, double
     std::vector<float> x(s.size()), y, all;
     for (size_t i = 0; i < s.size(); ++i) x[i] = std::round(s[i] * (float)std::pow(10, levelDb / 20)) / 32768.f;
     if (rate != 8000) { StreamResampler r; r.process(x.data(), x.size(), rate / 8000, y); x.swap(y); }
-    RadeDecoder d;
+    RadeDecoder d(version);
     d.autoFreq = autoFreq;
     int hint = 0;
     LARGE_INTEGER q, a, b;
@@ -258,7 +259,7 @@ int main(int c, char** v) {
             return 0;
         }
         if (cmd == "tone" && c > 3) return tone(v[2], atoi(v[3]));
-        if (cmd == "rade" && c > 2) return radeFile(v[2], c > 3 ? v[3] : nullptr, c > 4 ? atof(v[4]) : 11999.0, c > 5 ? atof(v[5]) : 0.0, c <= 6 || strcmp(v[6], "off"));
+        if ((cmd == "rade" || cmd == "rade1") && c > 2) return radeFile(v[2], c > 3 ? v[3] : nullptr, c > 4 ? atof(v[4]) : 11999.0, c > 5 ? atof(v[5]) : 0.0, c <= 6 || strcmp(v[6], "off"), cmd == "rade1" ? 1 : 2);
         if (cmd == "pan" && c > 4) return pan(v);
         if (cmd == "run" && c > 5) return run(c, v);
     } catch (const std::exception& e) { printf("error: %s\n", e.what()); return 1; }

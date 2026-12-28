@@ -2,6 +2,11 @@
 
 For each new version, raise the number in `CMakeLists.txt` (`project(... VERSION ...)`) and add an entry here.
 
+## 1.3 (2026-12-28)
+
+- Decodes RADE V1 as well as RADE V2, on USB or LSB. Choose which under Output.
+- Records the received signal, and plays a recording back through the decoder or to the FreeDV app.
+
 ## 1.2 (2026-12-28)
 
 - Help when the mouse rests on a control, a label or a reading.

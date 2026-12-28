@@ -2,6 +2,7 @@
 // VoiceMeeter input) so the standalone FreeDV app can decode it. GPL-2.0-or-later.
 #include <windows.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <algorithm>
@@ -16,14 +17,16 @@
 #include "kiwi_list.h"
 #include "panadapter.h"
 #include "rade_decoder.h"
+#include "recording.h"
 #include "theme.h"
 
 namespace {
 constexpr wchar_t kApp[] = L"Kiwi FreeDV Feeder";
-enum : UINT { WM_KIWI_STATUS = WM_APP + 1, WM_KIWI_CLOSED, WM_AUDIO_FAIL, WM_LIST_DONE, WM_PAN_READY, WM_PAN_CLOSED, WM_PAN_ROW, WM_TEST_DONE };
+enum : UINT { WM_KIWI_STATUS = WM_APP + 1, WM_KIWI_CLOSED, WM_AUDIO_FAIL, WM_LIST_DONE, WM_PAN_READY, WM_PAN_CLOSED, WM_PAN_ROW, WM_TEST_DONE, WM_PLAY_END };
 enum Id {
     ADDR = 100, LISTBTN, BROWSER, PW, TLPW, IDENT, FREQ, MODE, LOW, HIGH, TUNE, AGC, MGAIN, DEVICE, REFRESH,
     BUFFER, GAIN, GAINLBL, CONNECT, DISCONNECT, AUTORE, STATUS, SMETER, SMETERLBL, LEVEL, LEVELLBL, INFO, LOG, OUTMODE, RADEINFO, BANDWIDTH, PANON, ZOOMIN, ZOOMOUT, PANCENTRE, SPANLBL, ANALOG, TESTSOUND, ONTOP, AUTOFREQ, FREQADJ, SYNCBIG, SNRBIG,
+    RECORD, PLAYREC, RECDIR, RECINFO,
     L_SEARCH = 200, L_LOC, L_FREE, L_RELOAD, L_VIEW, L_STATUS, L_USE, L_SORT
 };
 constexpr UINT_PTR T_POLL = 1, T_RECONNECT = 2, T_START_AUDIO = 3;
@@ -44,6 +47,9 @@ double g_viewKhz = 0;
 std::shared_ptr<Pipeline> g_pipe;
 std::shared_ptr<RadeDecoder> g_rade;  // null when passing audio through
 std::unique_ptr<AudioOutput> g_out;
+std::unique_ptr<WavPlayer> g_player;  // set while a recording plays in place of a receiver
+std::wstring g_playing;               // its file name
+Recorder g_rec;
 
 // Where the Kiwi's audio goes. The UI can change it while the stream is running.
 struct Route {
@@ -66,12 +72,17 @@ private:
     SlowLeveler level{0.1};  // about -20 dBFS
 };
 std::shared_ptr<Route> g_route;
-int g_outMode = 0;  // 0 = decode RADE V2 here, 1 = pass audio to FreeDV
+// The numbers are saved in the settings; kOutMenu is the order they are offered in.
+enum { OUT_V2 = 0, OUT_PASS = 1, OUT_V1 = 2 };
+constexpr int kOutMenu[] = {OUT_V2, OUT_V1, OUT_PASS};
+int g_outMode = OUT_V2;
+int outMenuIndex() { return int(std::find(std::begin(kOutMenu), std::end(kOutMenu), g_outMode) - std::begin(kOutMenu)); }
+int radeVersion() { return g_outMode == OUT_V2 ? 2 : g_outMode == OUT_V1 ? 1 : 0; }  // 0: not decoding here
 std::vector<OutputDevice> g_devs;
 WPARAM g_session = 0;  // messages from earlier sessions are ignored
 KiwiAddress g_target;
 std::wstring g_targetDev, g_targetDevName;
-bool g_targetDecode = true;
+int g_targetRade = 2;  // as radeVersion()
 int g_attempts = 0;
 ULONGLONG g_startedAt = 0;
 
@@ -140,7 +151,7 @@ void initIni() {
     if (h != INVALID_HANDLE_VALUE) { DWORD n; WriteFile(h, "\xFF\xFE", 2, &n, nullptr); CloseHandle(h); }
 }
 int comboSel(int id) { return (int)SendMessageW(item(id), CB_GETCURSEL, 0, 0); }
-const wchar_t* deviceKey() { return g_outMode ? L"device_id" : L"device_id_decode"; }  // one device per output mode
+const wchar_t* deviceKey() { return g_outMode == OUT_PASS ? L"device_id" : L"device_id_decode"; }  // one for listening, one for FreeDV
 double gainDb() { return (double)SendMessageW(item(GAIN), TBM_GETPOS, 0, 0); }
 
 void saveSettings() {
@@ -171,7 +182,7 @@ void saveSettings() {
 void refreshDevices(bool keep = true) {
     int cur = keep ? comboSel(DEVICE) : -1;
     std::wstring want = cur >= 0 ? g_devs[cur].id : getIni(deviceKey(), L"");
-    if (want.empty() && !g_outMode) want = defaultOutputId();
+    if (want.empty() && g_outMode != OUT_PASS) want = defaultOutputId();
     try { g_devs = listOutputDevices(); }
     catch (const std::exception& e) { g_devs.clear(); log(widen(e.what())); }
     HWND h = item(DEVICE);
@@ -189,18 +200,58 @@ struct Tuning { double khz; std::string mode; int lo, hi; };
 Tuning g_tuned{};  // what the Kiwi was last told, as the boxes may be half edited
 // How far off the last decoded signal was, kept on screen after it ends.
 struct { bool valid = false; float hz = 0; int ticks = 0; bool logged = false; float loggedHz = 0; } g_adj;
+void splitRecording();
 void noteTuned(const Tuning& t) {
-    if (t.khz != g_tuned.khz || t.mode != g_tuned.mode) {
+    const bool moved = t.khz != g_tuned.khz || t.mode != g_tuned.mode;
+    if (moved) {
         g_adj = {};
         if (g_rade) g_rade->restart = true;
     }
     g_tuned = t;
+    if (moved) splitRecording();
+}
+
+// ---- recording
+std::wstring recordingsDir() {
+    PWSTR p = nullptr;
+    std::wstring d;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &p))) d = p;
+    CoTaskMemFree(p);
+    d += L"\\KiwiFreeDV recordings";
+    CreateDirectoryW(d.c_str(), nullptr);
+    return d;
+}
+std::wstring fileName(const std::wstring& path) { return path.substr(path.find_last_of(L"\\/") + 1); }
+std::wstring clock(double s) { return fmt(L"%d:%02d", (int)s / 60, (int)s % 60); }
+void beginRecording() {
+    std::wstring path = recordingsDir() + L"\\" + recordingName({g_tuned.khz, g_tuned.mode == "lsb", radeVersion()});
+    const std::wstring stem = path.substr(0, path.size() - 4);
+    for (int i = 2; GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; ++i) path = stem + fmt(L" (%d).wav", i);
+    g_rec.start(path);
+}
+void endRecording() {
+    const double s = g_rec.seconds();
+    const std::wstring p = g_rec.stop();
+    SendMessageW(item(RECORD), BM_SETCHECK, BST_UNCHECKED, 0);
+    if (!p.empty()) log(L"Recorded " + clock(s) + L": " + fileName(p));
+}
+void splitRecording() {  // so each file's name is true for all of it
+    if (!g_rec.active()) return;
+    endRecording();
+    beginRecording();
+    SendMessageW(item(RECORD), BM_SETCHECK, BST_CHECKED, 0);
+}
+void toggleRecording() {
+    if (!checked(RECORD)) { endRecording(); return; }
+    beginRecording();
+    log(L"Recording the received signal.");
 }
 // In LSB the audio is upside down, so a high pitch means a low radio frequency.
 std::wstring adjustment(float audioHz) {
     const float rf = g_tuned.mode == "lsb" ? -audioHz : audioHz;
     const int n = std::abs((int)std::lround(rf));
     if (n <= 2) return L"on frequency, no adjustment needed";
+    if (g_tuned.khz <= 0) return fmt(L"move your transmitter %s %d Hz", rf > 0 ? L"DOWN" : L"UP", n);  // a recording that doesn't say
     return fmt(L"move your transmitter %s %d Hz (%.1f ppm)", rf > 0 ? L"DOWN" : L"UP", n, n * 1000 / g_tuned.khz);
 }
 bool readTuning(Tuning& t) {
@@ -256,8 +307,11 @@ void applyGain() {
 }
 
 // ---- session
+bool active() { return g_client || g_player; }
+bool hearing() { return g_player || (g_client && g_client->sampleRate > 0); }  // audio is arriving
 void stopSession() {
     ++g_session;
+    g_player.reset();
     KillTimer(g_main, T_START_AUDIO);
     if (g_wf) g_wf->stop();
     g_wf.reset();
@@ -273,6 +327,8 @@ void stopSession() {
 void setIdle(const std::wstring& status) {
     KillTimer(g_main, T_RECONNECT);
     stopSession();
+    if (checked(RECORD)) endRecording();  // it carries on through automatic reconnections, but not past this
+    EnableWindow(item(RECORD), FALSE);
     setText(STATUS, status);
     EnableWindow(item(CONNECT), TRUE);
     EnableWindow(item(DISCONNECT), FALSE);
@@ -286,8 +342,12 @@ bool openOutput() {
     const WPARAM s = g_session;
     g_out.reset();
     try {
-        if (!g_targetDecode) g_rade.reset();
-        else if (!g_rade) { g_rade = std::make_shared<RadeDecoder>(); g_rade->autoFreq = checked(AUTOFREQ); }
+        if (!g_targetRade) g_rade.reset();
+        else if (!g_rade || g_rade->version != g_targetRade) {
+            g_rade = std::make_shared<RadeDecoder>(g_targetRade);
+            g_rade->autoFreq = checked(AUTOFREQ);
+            g_adj = {};
+        }
         g_route->setRade(g_rade);
         g_route->analog = checked(ANALOG);
         g_out = std::make_unique<AudioOutput>(g_pipe, g_targetDev, [s](std::string e) { post(WM_AUDIO_FAIL, s, e); });
@@ -296,7 +356,7 @@ bool openOutput() {
         error(L"Couldn't start audio on " + g_targetDevName + L":\n" + widen(e.what()));
         return false;
     }
-    log((g_targetDecode ? L"Decoding RADE V2, speech to: " : L"Kiwi audio to: ") + g_targetDevName);
+    log((g_targetRade ? fmt(L"Decoding RADE V%d, speech to: ", g_targetRade) : std::wstring(L"Received audio to: ")) + g_targetDevName);
     return true;
 }
 bool readDevice() {
@@ -304,30 +364,34 @@ bool readDevice() {
     if (d < 0) return false;
     g_targetDev = g_devs[d].id;
     g_targetDevName = g_devs[d].name;
-    g_targetDecode = g_outMode == 0;
+    g_targetRade = radeVersion();
     return true;
 }
 void changeDevice() {  // applies at once, also between reconnect attempts
     saveSettings();
-    if (readDevice() && g_client) openOutput();
+    if (readDevice() && active()) openOutput();
+}
+void showOutputMode() {
+    EnableWindow(item(ANALOG), g_outMode != OUT_PASS);  // passing audio on already gives the raw signal
+    EnableWindow(item(AUTOFREQ), g_outMode == OUT_V2);  // V1 copes with about 50 Hz without it
 }
 void changeOutputMode() {
-    int n = comboSel(OUTMODE);
-    if (n == g_outMode) return;
+    const int n = comboSel(OUTMODE);
+    if (n < 0 || kOutMenu[n] == g_outMode) return;
     saveSettings();  // remembers the device chosen for the old mode
-    g_outMode = n;
-    EnableWindow(item(ANALOG), n == 0);  // the other mode already passes the raw signal
-    EnableWindow(item(AUTOFREQ), n == 0);
+    g_outMode = kOutMenu[n];
+    showOutputMode();
     refreshDevices(false);
     changeDevice();
+    splitRecording();
 }
 void changeAnalog() {
     if (g_route) g_route->analog = checked(ANALOG);
-    if (g_client) log(checked(ANALOG) ? L"Analog listen on: you hear the raw signal." : L"Analog listen off: you hear decoded speech.");
+    if (active()) log(checked(ANALOG) ? L"Analog listen on: you hear the raw signal." : L"Analog listen off: you hear decoded speech.");
 }
 void changeAutoFreq() {
     if (g_rade) g_rade->autoFreq = checked(AUTOFREQ);
-    if (g_client) log(checked(AUTOFREQ) ? L"Auto frequency adjust on." : L"Auto frequency adjust off: only signals within about 31 Hz will decode.");
+    if (active()) log(checked(AUTOFREQ) ? L"Auto frequency adjust on." : L"Auto frequency adjust off: only signals within about 31 Hz will decode.");
 }
 void setOnTop() {
     SetWindowPos(g_main, checked(ONTOP) ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -378,7 +442,7 @@ void startSession(bool withPan = true) {
     c.tlimitPassword = narrow(text(TLPW));
     if (auto id = narrow(text(IDENT)); !id.empty()) c.ident = id;
     g_client = std::make_shared<KiwiClient>(c);
-    g_client->onAudio = [route](const float* x, size_t n, double r) { route->feed(x, n, r); };
+    g_client->onAudio = [route](const float* x, size_t n, double r) { g_rec.feed(x, n, r); route->feed(x, n, r); };
     g_client->onStatus = [s](std::string m) { post(WM_KIWI_STATUS, s, m); };
     g_client->onClosed = [s](KiwiEnd e, std::string m) { post(WM_KIWI_CLOSED, s, (e == KiwiEnd::Network ? "R" : e == KiwiEnd::Silent ? "Q" : "S") + m); };
     noteTuned(t);
@@ -408,6 +472,45 @@ void startSession(bool withPan = true) {
     }
     EnableWindow(item(CONNECT), FALSE);
     EnableWindow(item(DISCONNECT), TRUE);
+    EnableWindow(item(RECORD), TRUE);
+}
+// Puts a recording through the same path as a receiver's audio: decoded here, or sent on to FreeDV.
+void playRecording(const std::wstring& path) {
+    WavAudio a;
+    try { a = readWav(path); }
+    catch (const std::exception& e) { error(fileName(path) + L"\n\n" + widen(e.what())); return; }
+    if (!readDevice()) { error(L"Pick an output device first."); return; }
+    setIdle(L"Not connected");
+    const RecordingInfo r = parseRecordingName(path);
+    g_adj = {};
+    g_tuned = {r.khz, r.khz > 0 ? (r.lsb ? "lsb" : "usb") : (comboSel(MODE) == 1 ? "lsb" : "usb"), 0, 0};
+    const WPARAM s = g_session;
+    g_pipe = std::make_shared<Pipeline>(AudioOutput::kRate, _wtoi(text(BUFFER).c_str()), gainDb());
+    auto route = std::make_shared<Route>(g_pipe);
+    g_route = route;
+    if (!openOutput()) return;
+    g_playing = fileName(path);
+    log(L"Playing " + clock(a.seconds()) + L": " + g_playing);
+    if (r.rade && g_targetRade && r.rade != g_targetRade)
+        log(fmt(L"This was recorded as RADE V%d. If it doesn't decode, change Output to RADE V%d.", r.rade, r.rade));
+    g_player = std::make_unique<WavPlayer>(std::move(a), [route](const float* x, size_t n, double rate) { route->feed(x, n, rate); },
+                                           [s] { PostMessageW(g_main, WM_PLAY_END, s, 0); });
+    g_pan.clear(L"Playing a recording: there is no panadapter");
+    EnableWindow(item(CONNECT), FALSE);
+    EnableWindow(item(DISCONNECT), TRUE);
+}
+void chooseRecording() {
+    wchar_t f[1024] = L"";
+    const std::wstring dir = recordingsDir();
+    OPENFILENAMEW o{sizeof o};
+    o.hwndOwner = g_main;
+    o.lpstrFilter = L"Recordings (*.wav)\0*.wav\0";
+    o.lpstrFile = f;
+    o.nMaxFile = (DWORD)std::size(f);
+    o.lpstrInitialDir = dir.c_str();
+    o.lpstrTitle = L"Play a recording through the decoder";
+    o.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_EXPLORER;
+    if (GetOpenFileNameW(&o)) playRecording(f);
 }
 void connect() {
     std::wstring a = text(ADDR);
@@ -423,6 +526,7 @@ void connect() {
     SendMessageW(h, CB_SETCURSEL, 0, 0);
     saveSettings();
     g_attempts = 0;
+    g_adj = {};
     startSession();
 }
 void onClosed(const std::wstring& tagged) {
@@ -433,6 +537,7 @@ void onClosed(const std::wstring& tagged) {
         return;
     }
     log(msg);
+    if (g_player) { setIdle(L"Stopped: " + msg); return; }
     if (GetTickCount64() - g_startedAt > 120000) g_attempts = 0;
     if (tagged[0] == L'R' && checked(AUTORE) && g_attempts < 8) {
         int delay = std::min(60, 5 << g_attempts++);
@@ -450,7 +555,18 @@ void openBrowser() {
         ShellExecuteW(g_main, L"open", u.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     } catch (const std::exception& e) { error(widen(e.what())); }
 }
+void pollRecording() {
+    if (g_player) setText(STATUS, L"Playing " + clock(g_player->position()) + L" of " + clock(g_player->length()) + L": " + g_playing);
+    if (checked(RECORD) && !g_rec.active()) {
+        const std::string e = g_rec.error();
+        endRecording();
+        log(L"Recording stopped: " + widen(e));
+        error(L"Recording stopped: " + widen(e) + L".");
+    }
+    setText(RECINFO, g_rec.active() ? L"Recording " + clock(g_rec.seconds()) : L"");
+}
 void poll() {
+    pollRecording();
     float r = g_client ? g_client->rssi.load() : -999.f;
     if (r > -900) {
         int s = std::max(0, (int)std::lround(9 + (r + 73) / 6));
@@ -458,7 +574,8 @@ void poll() {
         SendMessageW(item(SMETER), PBM_SETPOS, (WPARAM)std::clamp((r + 127) / 0.8f, 0.f, 100.f), 0);
         setText(SMETERLBL, fmt(L"%s  %.0f dBm%s", su.c_str(), r, g_client->adcOverload ? L"  ADC OVERLOAD" : L""));
     } else { SendMessageW(item(SMETER), PBM_SETPOS, 0, 0); setText(SMETERLBL, L""); }
-    if (g_rade && g_client && g_client->sampleRate > 0) {
+    if (g_rade && hearing()) {
+        const std::wstring rn = fmt(L"RADE V%d", g_rade->version);
         const int mt = g_rade->mistune;
         const float off = g_rade->offsetHz;
         if (!g_rade->sync) g_adj.ticks = 0;
@@ -468,17 +585,17 @@ void poll() {
             if (!g_adj.logged || std::abs(off - g_adj.loggedHz) > 5) {
                 g_adj.logged = true;
                 g_adj.loggedHz = off;
-                log(L"RADE V2 signal: " + adjustment(off));
+                log(rn + L" signal: " + adjustment(off));
             }
         }
         setText(FREQADJ, g_rade->sync ? L"Adjustment: " + (g_adj.ticks >= 10 ? adjustment(off) : std::wstring(L"measuring ..."))
                          : mt ? fmt(L"Adjustment: move your transmitter %s about 50 Hz (rough)", (mt > 0) != (g_tuned.mode == "lsb") ? L"DOWN" : L"UP")
                          : g_adj.valid ? L"Adjustment (last signal): " + adjustment(g_adj.hz)
-                                       : std::wstring(L"Adjustment: shown when a RADE V2 signal is heard"));
-        setText(RADEINFO, (checked(ANALOG) ? L"ANALOG LISTEN ON.  " : L"") + (g_rade->sync ? fmt(L"RADE V2: IN SYNC, SNR %.0f dB%s", g_rade->snrDb.load(), g_rade->shiftHz != 0 ? L", frequency corrected automatically" : L"")
+                                       : L"Adjustment: shown when a " + rn + L" signal is heard");
+        setText(RADEINFO, (checked(ANALOG) ? L"ANALOG LISTEN ON.  " : L"") + (g_rade->sync ? rn + fmt(L": IN SYNC, SNR %.0f dB%s", g_rade->snrDb.load(), g_rade->shiftHz != 0 ? L", frequency corrected automatically" : L"")
                           : mt ? std::wstring(checked(AUTOFREQ) ? L"RADE V2: signal found but off frequency, correcting ..." : L"RADE V2: signal found but too far off frequency to decode")
-                               : (g_rade->shiftHz != 0 ? fmt(L"RADE V2: listening for a signal (auto-tuned %+.0f Hz)", g_rade->shiftHz.load())
-                                                               : std::wstring(L"RADE V2: listening for a signal"))));
+                               : (g_rade->shiftHz != 0 ? rn + fmt(L": listening for a signal (auto-tuned %+.0f Hz)", g_rade->shiftHz.load())
+                                                               : rn + L": listening for a signal")));
         const bool sure = g_rade->sync && g_adj.ticks >= 10;
         const float shown = g_rade->sync ? off : g_adj.hz;
         theme::setColor(item(FREQADJ), sure || (!g_rade->sync && !mt && g_adj.valid) ? (std::abs(std::lround(shown)) <= 2 ? theme::kGood : theme::kWarn)
@@ -491,17 +608,17 @@ void poll() {
         setText(RADEINFO, L"");
         setText(FREQADJ, L"");
         setText(SNRBIG, L"");
-        if (g_client && g_client->sampleRate > 0) setLook(SYNCBIG, L"Sending to FreeDV", theme::kGood);
+        if (hearing()) setLook(SYNCBIG, L"Sending to FreeDV", theme::kGood);
         else setLook(SYNCBIG, g_client ? L"Connecting" : L"Ready to connect", theme::kDim);
     }
-    if (g_pipe && g_client && g_client->sampleRate > 0) {
+    if (g_pipe && hearing()) {
         float p = g_pipe->peakDb;
         SendMessageW(item(LEVEL), PBM_SETPOS, (WPARAM)std::clamp((p + 60) / 0.6f, 0.f, 100.f), 0);
         theme::setColor(item(LEVEL), p > -0.5 ? theme::kBad : theme::kAccent);
         theme::setColor(item(LEVELLBL), p > -0.5 ? theme::kBad : theme::kText);
         setText(LEVELLBL, fmt(L"peak %.0f dBFS%s", p, p > -0.5 ? L"  CLIPPING" : L""));
-        setText(INFO, fmt(L"Kiwi %s, %.3f Hz to %.0f Hz, buffer %.0f ms, clock trim %+.0f ppm, gaps %u", widen(g_client->version()).c_str(),
-                          g_client->sampleRate.load(), g_pipe->outRate(), g_pipe->bufferMs(), g_pipe->driftPpm.load(), g_pipe->gaps.load()));
+        setText(INFO, (g_player ? std::wstring(L"Recording") : L"Kiwi " + widen(g_client->version())) + fmt(L", %.3f Hz to %.0f Hz, buffer %.0f ms, clock trim %+.0f ppm, gaps %u",
+                          g_player ? (double)g_player->rate() : g_client->sampleRate.load(), g_pipe->outRate(), g_pipe->bufferMs(), g_pipe->driftPpm.load(), g_pipe->gaps.load()));
     } else { SendMessageW(item(LEVEL), PBM_SETPOS, 0, 0); setText(LEVELLBL, L""); }
 }
 
@@ -545,7 +662,7 @@ const struct { int id, left; const wchar_t* text; } kTips[] = {  // left: width 
     {BANDWIDTH, 122, L"Ready-made passbands. The RADE V2 ones are centred on the signal. Use a narrower one if there's interference close by."},
     {AGC, 0, L"Let the receiver set its own gain. Normally off, as the app levels the signal itself."},
     {MGAIN, 32, L"The receiver's gain when Kiwi AGC is off. 50 is normal. Lower it if strong signals overload. Press Enter to apply it."},
-    {OUTMODE, 122, L"Decode RADE V2 in this app, or pass the audio to the FreeDV app for other modes. Each choice remembers its own device."},
+    {OUTMODE, 122, L"Decode RADE V2 or RADE V1 in this app, or pass the audio to the FreeDV app for other modes. It must match what is being sent."},
     {ANALOG, 0, L"Hear the raw signal instead of decoded speech, to check that the receiver can hear you. Only used when this app does the decoding."},
     {DEVICE, 122, L"Where the sound is played. Choose the headphones or speakers you want to listen on."},
     {REFRESH, 0, L"Look for sound devices again, for example after plugging in headphones."},
@@ -555,12 +672,16 @@ const struct { int id, left; const wchar_t* text; } kTips[] = {  // left: width 
     {CONNECT, 0, L"Start receiving from the address above."},
     {DISCONNECT, 0, L"Stop receiving and free your place on the receiver for others."},
     {AUTORE, 0, L"After a network fault, try again up to eight times. It doesn't reconnect after a receiver's own time limit."},
+    {RECORD, 0, L"Save the received signal, before decoding, as a WAV file. Press again to stop. Retuning starts a new file."},
+    {PLAYREC, 0, L"Decode a recording as if it were being received now. This disconnects from the receiver."},
+    {RECDIR, 0, L"Open the folder where recordings are kept."},
+    {RECINFO, 0, L"How much has been recorded."},
     {ONTOP, 0, L"Keep this window in front of your radio software."},
-    {AUTOFREQ, 0, L"Correct signals up to about 90 Hz off frequency, so they still decode. When off, only signals within about 31 Hz decode."},
-    {SYNCBIG, 0, L"Listening: no RADE V2 signal yet. Off frequency: heard, but too far off to decode yet. In sync: decoding, and you should hear speech."},
+    {AUTOFREQ, 0, L"RADE V2 only. Correct signals up to about 90 Hz off frequency, so they still decode. When off, only signals within about 31 Hz decode. RADE V1 always covers about 50 Hz."},
+    {SYNCBIG, 0, L"Listening: no RADE signal yet. Off frequency: heard, but too far off to decode yet. In sync: decoding, and you should hear speech."},
     {SNRBIG, 0, L"Signal quality at the receiver. Higher is better."},
     {FREQADJ, 0, L"How far to move your transmitter. Green means within about 2 Hz. It assumes the receiver itself is accurate, so check with a second one."},
-    {RADEINFO, 0, L"What the RADE V2 decoder is doing."},
+    {RADEINFO, 0, L"What the RADE decoder is doing."},
     {SMETER, 94, L"Signal strength at the receiver."},
     {SMETERLBL, 0, L"Signal strength at the receiver. ADC OVERLOAD means strong signals are overloading it."},
     {LEVEL, 94, L"Level of the sound being played."},
@@ -608,7 +729,7 @@ void build() {
 
     card(m, L"Audio output", 12, 282, 700, 144);
     label(m, L"Output", 28, 314, 116);
-    combo(m, 150, 314, 336, OUTMODE, {L"Decode RADE V2 here and play the speech", L"Send the Kiwi's audio to the FreeDV app"});
+    combo(m, 150, 314, 336, OUTMODE, {L"Decode RADE V2 here and play the speech", L"Decode RADE V1 here and play the speech", L"Send the Kiwi's audio to the FreeDV app"});
     mk(m, L"BUTTON", L"Analog listen (bypass modem)", WS_TABSTOP | BS_AUTOCHECKBOX | BS_PUSHLIKE, 494, 314, 204, kRow, ANALOG);
     label(m, L"Device", 28, 348, 116);
     combo(m, 150, 348, 428, DEVICE, {});
@@ -628,8 +749,14 @@ void build() {
     check(m, L"Reconnect if the connection drops", 250, 436, 240, AUTORE);
     check(m, L"Always on top", 590, 436, 120, ONTOP);
 
-    card(m, L"Log", 12, 474, 700, 254);
-    mk(m, L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL, 28, 506, 674, 212, LOG);
+    mk(m, L"BUTTON", L"Record", WS_TABSTOP | BS_AUTOCHECKBOX | BS_PUSHLIKE, 12, 470, 110, kRow, RECORD);
+    button(m, L"Play recording...", 130, 470, 124, PLAYREC);
+    button(m, L"Open folder", 262, 470, 100, RECDIR);
+    label(m, L"", 378, 470, 330, RECINFO);
+    theme::setColor(item(RECINFO), theme::kBad);
+
+    card(m, L"Log", 12, 508, 700, 220);
+    mk(m, L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL, 28, 540, 674, 178, LOG);
     theme::setColor(item(LOG), theme::kDim);
     theme::dressScroll(item(LOG));
     SendMessageW(item(LOG), EM_SETLIMITTEXT, 0, 0);
@@ -685,14 +812,14 @@ void build() {
     SendMessageW(item(AUTORE), BM_SETCHECK, getIni(L"auto_reconnect", L"1") == L"1", 0);
     SendMessageW(g, TBM_SETPOS, TRUE, _wtoi(getIni(L"gain_db", L"0").c_str()));
     EnableWindow(item(DISCONNECT), FALSE);
+    EnableWindow(item(RECORD), FALSE);
     applyGain();
     syncBandwidth();
     setView(0);
     g_pan.clear(L"The panadapter appears here when connected");
-    g_outMode = _wtoi(getIni(L"output_mode", L"0").c_str()) == 1;
-    SendMessageW(item(OUTMODE), CB_SETCURSEL, g_outMode, 0);
-    EnableWindow(item(ANALOG), g_outMode == 0);
-    EnableWindow(item(AUTOFREQ), g_outMode == 0);
+    g_outMode = std::clamp(_wtoi(getIni(L"output_mode", L"0").c_str()), 0, 2);
+    SendMessageW(item(OUTMODE), CB_SETCURSEL, outMenuIndex(), 0);
+    showOutputMode();
     SendMessageW(item(AUTOFREQ), BM_SETCHECK, getIni(L"auto_frequency", L"1") == L"1", 0);
     SendMessageW(item(ONTOP), BM_SETCHECK, getIni(L"always_on_top", L"0") == L"1", 0);
     setOnTop();
@@ -890,6 +1017,11 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (w == g_session) g_pan.addRow(std::move(*r));
             return 0;
         }
+        case WM_PLAY_END:
+            if (w != g_session) return 0;
+            setIdle(L"Not connected");
+            log(L"Playback finished.");
+            return 0;
         case WM_TEST_DONE: {
             std::unique_ptr<std::wstring> s((std::wstring*)l);
             EnableWindow(item(TESTSOUND), TRUE);
@@ -947,7 +1079,15 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 case AUTOFREQ: changeAutoFreq(); break;
                 case OUTMODE: if (HIWORD(w) == CBN_SELCHANGE) changeOutputMode(); break;
                 case CONNECT: connect(); break;
-                case DISCONNECT: setIdle(L"Not connected"); log(L"Disconnected."); break;
+                case DISCONNECT: {
+                    const bool playing = g_player != nullptr;
+                    setIdle(L"Not connected");
+                    log(playing ? L"Playback stopped." : L"Disconnected.");
+                    break;
+                }
+                case RECORD: toggleRecording(); break;
+                case PLAYREC: chooseRecording(); break;
+                case RECDIR: ShellExecuteW(g_main, L"open", recordingsDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
                 case BROWSER: openBrowser(); break;
                 case LISTBTN:
                     if (g_list) SetForegroundWindow(g_list);
@@ -958,6 +1098,7 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_CLOSE:
             saveSettings();
             stopSession();
+            g_rec.stop();
             DestroyWindow(h);
             return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;

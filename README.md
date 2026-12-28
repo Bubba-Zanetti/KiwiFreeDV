@@ -1,7 +1,7 @@
 # Kiwi FreeDV Feeder
 
-> **There is now a C++ version, and it's the one to use: `KiwiFreeDV.exe` in this folder.** It needs no Python and can
-> decode RADE V2 itself. See `cpp/README.md`. Everything below describes the original Python version.
+> **There is now a C++ version, and it's the one to use: `KiwiFreeDV.exe`.** Build it with `cpp/build.bat`. It needs no Python, can
+> decode RADE V1 and V2 itself, and can record a signal to decode again later. See `cpp/README.md`. Everything below describes the original Python version.
 
 Listens to a KiwiSDR of your choice and plays its audio into a Windows sound
 device, such as a VoiceMeeter virtual input. The standalone FreeDV app then

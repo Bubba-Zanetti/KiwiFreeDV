@@ -87,7 +87,7 @@ const Api& api() {
 
 void RadeDecoder::openModem() {
     char none[] = "";
-    r_ = api().open(none, MODE_V2 | C_ENC | C_DEC | QUIET);
+    r_ = api().open(none, (version == 2 ? MODE_V2 : 0) | C_ENC | C_DEC | QUIET);
 }
 
 // Starts the modem afresh, so evidence gathered at the old frequency isn't counted again.
@@ -98,6 +98,7 @@ void RadeDecoder::reopenModem() {
 }
 
 // RADE V2 locks only within about 31 Hz, but can tell which way a signal is off up to about 94 Hz.
+// V1 has no hint and needs none: it finds signals within about 50 Hz by itself.
 // Follow that hint in 50 Hz steps. A wrong step corrects itself, as the hint then points back.
 void RadeDecoder::stepShift(int direction) {
     float s = shiftHz + 50.f * direction;
@@ -105,13 +106,13 @@ void RadeDecoder::stepShift(int direction) {
     reopenModem();
 }
 
-RadeDecoder::RadeDecoder() {
+RadeDecoder::RadeDecoder(int v) : version(v) {
     const Api& a = api();
     openModem();
     s_ = r_ ? a.sd_open() : nullptr;
     if (!s_) {
         if (r_) a.close(r_);
-        throw std::runtime_error("Couldn't start the RADE V2 decoder.");
+        throw std::runtime_error("Couldn't start the RADE decoder.");
     }
     feat_.resize(a.n_features(r_));
     eoo_.resize(4096);
