@@ -1,10 +1,11 @@
-// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #include "rade_decoder.h"
 #include <windows.h>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
+#include "freedv_dll.h"
 
 // Declarations from rade_api.h / rade_speech.h, API 2.5.
 struct RADE_COMP { float real, imag; };
@@ -30,28 +31,9 @@ struct Api {
     void(__stdcall* sd_frame)(rade_speech_dec*, const float*, float*);
 };
 
-HMODULE findDll() {
-    wchar_t p[MAX_PATH];
-    GetModuleFileNameW(nullptr, p, MAX_PATH);
-    std::wstring dir(p);
-    dir.resize(dir.rfind(L'\\') + 1);
-    // Full paths only, so no other folder can slip in a different librade.dll.
-    if (HMODULE h = LoadLibraryExW((dir + L"librade.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) return h;
-    wchar_t pf[MAX_PATH];
-    if (!GetEnvironmentVariableW(L"ProgramFiles", pf, MAX_PATH)) return nullptr;
-    WIN32_FIND_DATAW fd;
-    HANDLE f = FindFirstFileW((std::wstring(pf) + L"\\FreeDV*").c_str(), &fd);
-    if (f == INVALID_HANDLE_VALUE) return nullptr;
-    HMODULE h = nullptr;
-    do h = LoadLibraryExW((std::wstring(pf) + L"\\" + fd.cFileName + L"\\bin\\librade.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-    while (!h && FindNextFileW(f, &fd));
-    FindClose(f);
-    return h;
-}
-
 const Api& api() {
     static const Api a = [] {
-        HMODULE h = findDll();
+        HMODULE h = loadFreeDVDll(L"librade.dll");
         if (!h) throw std::runtime_error("RADE decoding needs librade.dll, which comes with FreeDV 3.0. "
                                          "Install FreeDV, or put librade.dll next to this program.");
         Api x{};

@@ -1,4 +1,4 @@
-# Kiwi FreeDV Feeder (C++)
+# KiwiSDR FreeDV (C++)
 
 Listens to a KiwiSDR of your choice so you can check your own FreeDV transmission on a distant receiver.
 One small `KiwiFreeDV.exe`: no Python, nothing to install except FreeDV 3.0 (see below).
@@ -48,6 +48,11 @@ the -26 LUFS that FreeDV's transmit AGC aims for. It can't show a clipped microp
 Kiwi's own rate (about 86 MB an hour). **Play recording...** puts a file back through the decoder, or on to the FreeDV app, as if
 it were live. The file name holds the frequency and sideband, which the Adjustment line needs. Retuning starts a new file.
 
+**Rig control:** press **Setup...** to connect your transceiver by CAT (the 300 or so rigs in the Hamlib library that comes with
+FreeDV 3.0) or TCI (ExpertSDR, Thetis and others). Choose whether the Kiwi follows the rig, the rig follows the app, or both, and
+whether the sideband goes with the frequency. The app never keys the transmitter, and doesn't retune it while it reports that it
+is transmitting. Two programs can't share a serial port, so if FreeDV has the rig's port, give this app another one.
+
 **Kiwi processing:** noise reduction, noise blanker, de-emphasis, squelch and AGC are all switched off. The app does its
 own slow levelling instead. If strong signals overload, lower "Gain" next to "Kiwi AGC"; "Kiwi AGC" can be ticked if you want it.
 
@@ -71,6 +76,8 @@ each program loads it into its own memory. They share no decoder state, so neith
 
 Decoding uses `librade.dll` 2.5 or a later 2.x, loaded from next to the program or from an installed FreeDV
 (`C:\Program Files\FreeDV*\bin`). It is the official https://github.com/freedv/rade_c library (BSD-2-Clause).
+
+CAT uses `libhamlib-4.dll` (https://hamlib.github.io, LGPL-2.1-or-later) from the same places. It isn't included here, and TCI doesn't need it.
 
 ## Building
 

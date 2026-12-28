@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(KiwiFreeDV VERSION 1.5 LANGUAGES CXX RC)  # the version shown in the title bar; see CHANGELOG.md
+project(KiwiFreeDV VERSION 1.6 LANGUAGES CXX RC)  # the version shown in the title bar; see CHANGELOG.md
 configure_file(src/version.rc.in version.rc @ONLY)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
 add_compile_options(/W4 /utf-8 /permissive-)
-add_library(core STATIC src/kiwi_client.cpp src/kiwi_list.cpp src/audio.cpp src/dsp.cpp src/rade_decoder.cpp src/recording.cpp)
+add_library(core STATIC src/kiwi_client.cpp src/kiwi_list.cpp src/audio.cpp src/dsp.cpp src/rade_decoder.cpp src/recording.cpp src/freedv_dll.cpp src/rig.cpp)
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC winhttp ole32 avrt)
 add_executable(KiwiFreeDV WIN32 src/main.cpp src/panadapter.cpp src/theme.cpp src/app.manifest ${CMAKE_CURRENT_BINARY_DIR}/version.rc)

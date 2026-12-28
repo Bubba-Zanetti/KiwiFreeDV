@@ -5,7 +5,7 @@ the kiwisdr.com public receiver list. The format isn't formally documented,
 so the parser is tolerant and this feature is best-effort: typing an address
 by hand always works.
 
-Part of Kiwi FreeDV Feeder. GPL-2.0-or-later.
+Part of KiwiSDR FreeDV. GPL-2.0-or-later.
 """
 
 import json
@@ -90,7 +90,7 @@ def fetch_list(timeout=15):
     last = None
     for url in LIST_URLS:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "KiwiFreeDVFeeder/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "KiwiSDRFreeDV/1.0"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 text = resp.read().decode("utf-8", "replace")
             return parse_list(text)

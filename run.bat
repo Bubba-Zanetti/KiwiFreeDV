@@ -1,5 +1,5 @@
 @echo off
-rem Kiwi FreeDV Feeder - first run sets up a private Python environment, later runs just start the app.
+rem KiwiSDR FreeDV - first run sets up a private Python environment, later runs just start the app.
 cd /d "%~dp0"
 if not exist .venv\Scripts\python.exe (
   echo Setting up Python environment, this takes a minute the first time...

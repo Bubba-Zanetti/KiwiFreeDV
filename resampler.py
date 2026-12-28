@@ -6,7 +6,7 @@ StreamResampler converts between any two rates with a windowed-sinc kernel,
 and DriftController nudges the ratio by a few ppm so the FIFO between the
 network thread and the audio callback stays near its target fill.
 
-Part of Kiwi FreeDV Feeder. GPL-2.0-or-later.
+Part of KiwiSDR FreeDV. GPL-2.0-or-later.
 """
 
 import threading

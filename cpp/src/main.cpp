@@ -1,8 +1,9 @@
-// Kiwi FreeDV Feeder: plays a KiwiSDR's audio into a Windows sound device (such as a
+// KiwiSDR FreeDV: plays a KiwiSDR's audio into a Windows sound device (such as a
 // VoiceMeeter input) so the standalone FreeDV app can decode it. GPL-2.0-or-later.
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <dwmapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <algorithm>
@@ -18,23 +19,25 @@
 #include "panadapter.h"
 #include "rade_decoder.h"
 #include "recording.h"
+#include "rig.h"
 #include "theme.h"
 
 namespace {
-constexpr wchar_t kApp[] = L"Kiwi FreeDV Feeder";
-enum : UINT { WM_KIWI_STATUS = WM_APP + 1, WM_KIWI_CLOSED, WM_AUDIO_FAIL, WM_LIST_DONE, WM_PAN_READY, WM_PAN_CLOSED, WM_PAN_ROW, WM_TEST_DONE, WM_PLAY_END };
+constexpr wchar_t kApp[] = L"KiwiSDR FreeDV";
+enum : UINT { WM_KIWI_STATUS = WM_APP + 1, WM_KIWI_CLOSED, WM_AUDIO_FAIL, WM_LIST_DONE, WM_PAN_READY, WM_PAN_CLOSED, WM_PAN_ROW, WM_TEST_DONE, WM_PLAY_END, WM_RIG_STATE, WM_RIG_STATUS };
 enum Id {
     ADDR = 100, LISTBTN, BROWSER, PW, TLPW, IDENT, FREQ, MODE, LOW, HIGH, TUNE, AGC, MGAIN, DEVICE, REFRESH,
     BUFFER, GAIN, GAINLBL, CONNECT, DISCONNECT, AUTORE, STATUS, SMETER, SMETERLBL, LEVEL, LEVELLBL, INFO, LOG, OUTMODE, RADEINFO, BANDWIDTH, PANON, ZOOMIN, ZOOMOUT, PANCENTRE, SPANLBL, ANALOG, TESTSOUND, ONTOP, AUTOFREQ, FREQADJ, SYNCBIG, SNRBIG,
-    RECORD, PLAYREC, RECDIR, RECINFO, SPEECH, SPEECHLBL, ABOUT, PROJECT,
-    L_SEARCH = 200, L_LOC, L_FREE, L_RELOAD, L_VIEW, L_STATUS, L_USE, L_SORT
+    RECORD, PLAYREC, RECDIR, RECINFO, SPEECH, SPEECHLBL, ABOUT, PROJECT, SETUP, RIGINFO,
+    L_SEARCH = 200, L_LOC, L_FREE, L_RELOAD, L_VIEW, L_STATUS, L_USE, L_SORT,
+    R_KIND = 230, R_ADDR, R_MODEL, R_PORT, R_BAUD, R_SYNC, R_SIDE, R_START, R_STATUS, R_CONNECT, R_DISCONNECT
 };
-constexpr UINT_PTR T_POLL = 1, T_RECONNECT = 2, T_START_AUDIO = 3;
+constexpr UINT_PTR T_POLL = 1, T_RECONNECT = 2, T_START_AUDIO = 3, T_RIG = 4;
 
 HINSTANCE g_inst;
 HFONT g_font;
 int g_dpi = 96;
-HWND g_main, g_list, g_about;
+HWND g_main, g_list, g_about, g_setup;
 std::wstring g_ini;
 
 std::shared_ptr<KiwiClient> g_client;
@@ -256,11 +259,12 @@ std::wstring adjustment(float audioHz) {
     if (g_tuned.khz <= 0) return fmt(L"move your transmitter %s %d Hz", rf > 0 ? L"DOWN" : L"UP", n);  // a recording that doesn't say
     return fmt(L"move your transmitter %s %d Hz (%.1f ppm)", rf > 0 ? L"DOWN" : L"UP", n, n * 1000 / g_tuned.khz);
 }
-bool readTuning(Tuning& t) {
+bool readTuning(Tuning& t, bool quiet = false) {
     t.khz = _wtof(text(FREQ).c_str());
     t.lo = _wtoi(text(LOW).c_str());
     t.hi = _wtoi(text(HIGH).c_str());
     t.mode = comboSel(MODE) == 1 ? "lsb" : "usb";
+    if (quiet && !(t.khz > 0 && t.khz <= 32000 && 0 <= t.lo && t.lo < t.hi && t.hi <= 6000)) return false;
     if (!(t.khz > 0 && t.khz <= 32000)) { error(L"Frequency must be in kHz, between 0 and 32000."); return false; }
     if (!(0 <= t.lo && t.lo < t.hi && t.hi <= 6000)) {
         error(L"Passband must be like 50 to 3000 Hz (low below high, at most 6000).");
@@ -292,14 +296,87 @@ void zoomBy(int d) {
     g_zoom = z;
     setView(passCentre(t));
 }
-void applyTuning() {
+// ---- the rig
+enum { RIG_OFF = 0, RIG_CAT = 1, RIG_TCI = 2 };                  // saved in the settings
+enum { SYNC_FROM_RIG = 0, SYNC_TO_RIG = 1, SYNC_BOTH = 2 };  // likewise
+std::shared_ptr<RigLink> g_rig;
+WPARAM g_rigSession = 0;  // messages from earlier links are ignored
+RigLink::State g_rigNow;
+bool g_rigLinked = false;
+std::wstring g_rigText;   // what Setup shows
+int rigSync() { return std::clamp(_wtoi(getIni(L"rig_sync", L"0").c_str()), 0, 2); }
+bool rigSideband() { return getIni(L"rig_sideband", L"1") == L"1"; }
+void showRig() {
+    std::wstring s;
+    if (g_rigLinked && g_rigNow.hz) s = fmt(L"Rig: %.3f kHz %s", g_rigNow.hz / 1000.0, widen(g_rigNow.mode).c_str());
+    else if (g_rig) s = L"Rig: not connected";
+    setText(RIGINFO, s);
+    theme::setColor(item(RIGINFO), g_rigLinked ? theme::kGood : theme::kWarn);
+    if (!g_setup) return;
+    SetWindowTextW(GetDlgItem(g_setup, R_STATUS), g_rigText.c_str());
+    theme::setColor(GetDlgItem(g_setup, R_STATUS), g_rigLinked ? theme::kGood : g_rig ? theme::kWarn : theme::kDim);
+    EnableWindow(GetDlgItem(g_setup, R_DISCONNECT), g_rig != nullptr);
+}
+void tuneRig() {  // sends the app's frequency to the rig, if Setup says to
     Tuning t;
-    if (!readTuning(t)) return;
+    if (!g_rigLinked || rigSync() == SYNC_FROM_RIG || !readTuning(t, true)) return;
+    const int now = sidebandOf(g_rigNow.mode);
+    g_rig->tune(std::llround(t.khz * 1000), rigSideband() || now < 0 ? t.mode == "lsb" : now);
+}
+void applyTuning(bool fromRig = false) {
+    Tuning t;
+    if (!readTuning(t, fromRig)) return;
     showTuning(t);
+    if (!fromRig) tuneRig();
     if (!g_client) return;
     noteTuned(t);
     g_client->tune(t.khz, t.mode, t.lo, t.hi);
-    log(fmt(L"Tuned to %.3f kHz %s, %d to %d Hz", t.khz, t.mode == "lsb" ? L"LSB" : L"USB", t.lo, t.hi));
+    log(fmt(L"Tuned to %.3f kHz %s, %d to %d Hz%s", t.khz, t.mode == "lsb" ? L"LSB" : L"USB", t.lo, t.hi, fromRig ? L", following the rig" : L""));
+}
+void followRig() {
+    if (!g_rigLinked || !g_rigNow.hz || rigSync() == SYNC_TO_RIG) return;
+    const double khz = g_rigNow.hz / 1000.0;
+    if (khz > 32000) return;  // beyond any Kiwi
+    const int side = rigSideband() ? sidebandOf(g_rigNow.mode) : -1;
+    const std::wstring f = fmt(L"%.3f", khz);
+    if (text(FREQ) == f && (side < 0 || side == comboSel(MODE))) return;
+    setText(FREQ, f);
+    if (side >= 0) SendMessageW(item(MODE), CB_SETCURSEL, side, 0);
+    applyTuning(true);
+}
+void stopRig() {
+    ++g_rigSession;
+    KillTimer(g_main, T_RIG);
+    if (g_rig) g_rig->stop();
+    g_rig.reset();
+    g_rigLinked = false;
+    g_rigNow = {};
+    g_rigText = L"Not connected.";
+    showRig();
+}
+void startRig() {
+    stopRig();
+    const int kind = _wtoi(getIni(L"rig_kind", L"0").c_str());
+    if (kind != RIG_CAT && kind != RIG_TCI) return;
+    RigLink::Config c;
+    c.tci = kind == RIG_TCI;
+    c.address = narrow(c.tci ? getIni(L"tci_address", L"localhost:50001") : getIni(L"cat_port", L""));
+    c.model = (unsigned)_wtoi(getIni(L"cat_model", L"0").c_str());
+    c.baud = _wtoi(getIni(L"cat_speed", L"0").c_str());
+    if (!c.tci && (!c.model || c.address.empty())) { g_rigText = L"Choose the rig and its port."; showRig(); return; }
+    const WPARAM s = g_rigSession;
+    g_rig = std::make_shared<RigLink>(c);
+    g_rig->onState = [s](RigLink::State st) {
+        auto* p = new RigLink::State(std::move(st));
+        if (!PostMessageW(g_main, WM_RIG_STATE, s, (LPARAM)p)) delete p;
+    };
+    g_rig->onStatus = [s](bool ok, std::string why) {
+        auto* p = new std::wstring((ok ? L"+" : L"-") + widen(why));
+        if (!PostMessageW(g_main, WM_RIG_STATUS, s, (LPARAM)p)) delete p;
+    };
+    g_rigText = L"Connecting ...";
+    showRig();
+    g_rig->start();
 }
 void applyAgc() { if (g_client) g_client->setAgc(checked(AGC), _wtoi(text(MGAIN).c_str())); }
 void applyGain() {
@@ -530,6 +607,7 @@ void connect() {
     g_attempts = 0;
     g_adj = {};
     startSession();
+    tuneRig();
 }
 void onClosed(const std::wstring& tagged) {
     std::wstring msg = tagged.substr(1);
@@ -666,6 +744,8 @@ void card(HWND p, const wchar_t* t, int x, int y, int w, int h) { theme::card(p,
 const struct { int id, left; const wchar_t* text; } kTips[] = {  // left: width of the label beside the control
     {ADDR, 122, L"The KiwiSDR receiver to use. Type its address, paste its web link, or open the list for ones you've used before."},
     {ABOUT, 0, L"What this program is for, and who made it."},
+    {SETUP, 0, L"Connect your transceiver by CAT or TCI, so that it and this app stay on the same frequency."},
+    {RIGINFO, 0, L"What your transceiver is tuned to. Change the connection in Setup."},
     {LISTBTN, 0, L"Find a public receiver by distance, SNR, users, name or location."},
     {BROWSER, 0, L"Open this receiver, on this frequency, in your web browser."},
     {PW, 122, L"Only for private receivers. Leave it blank for public ones."},
@@ -716,7 +796,8 @@ void build() {
     HWND m = g_main;
     // Left: settings, top to bottom in the order you'd fill them in
     card(m, L"KiwiSDR", 12, 12, 700, 144);
-    theme::setColor(mk(m, L"STATIC", L"FreeDV test tool by K6XOZ", SS_NOPREFIX | SS_RIGHT, 370, 19, 198, 18), theme::kDim);
+    theme::setColor(mk(m, L"STATIC", L"FreeDV test tool by K6XOZ", SS_NOPREFIX | SS_RIGHT, 266, 19, 198, 18), theme::kDim);
+    mk(m, L"BUTTON", L"Setup...", WS_TABSTOP, 476, 15, 98, 26, SETUP);
     mk(m, L"BUTTON", L"About", WS_TABSTOP, 580, 15, 118, 26, ABOUT);
     label(m, L"Address", 28, 44, 116);
     combo(m, 150, 44, 318, ADDR, {}, CBS_DROPDOWN);
@@ -731,6 +812,7 @@ void build() {
     hint(m, L"Blank passwords are fine for public Kiwis", 346, 112, 340);
 
     card(m, L"Tuning", 12, 164, 700, 110);
+    mk(m, L"STATIC", L"", SS_NOPREFIX | SS_RIGHT | SS_ENDELLIPSIS, 300, 171, 398, 18, RIGINFO);
     label(m, L"Frequency kHz", 28, 196, 116);
     edit(m, 150, 196, 90, FREQ);
     combo(m, 248, 196, 74, MODE, {L"USB", L"LSB"});
@@ -926,7 +1008,9 @@ void listChoose() {
     SetWindowTextW(item(ADDR), g_rx[g_rows[i]].url.c_str());
     DestroyWindow(g_list);
 }
+void attachedMessage(HWND h, UINT m, LPARAM l);
 LRESULT CALLBACK listProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    attachedMessage(h, m, l);
     if (LRESULT r; theme::handle(h, m, w, l, r)) return r;
     switch (m) {
         case WM_CREATE: {
@@ -995,6 +1079,7 @@ LRESULT CALLBACK listProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 LRESULT CALLBACK aboutProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    attachedMessage(h, m, l);
     if (LRESULT r; theme::handle(h, m, w, l, r)) return r;
     static HBITMAP photo;
     switch (m) {
@@ -1008,7 +1093,7 @@ LRESULT CALLBACK aboutProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             mk(h, L"STATIC", L"A test tool to support FreeDV testing. It lets you hear your own RADE V1 or V2 transmission as a distant "
                              L"KiwiSDR receives it, and shows sync, SNR, frequency error and speech level. It only receives.",
                SS_NOPREFIX, 256, 98, 472, 62);
-            theme::setColor(mk(h, L"STATIC", L"This is an independent tool, not an official FreeDV program. RADE decoding uses FreeDV's own librade.dll.\r\n"
+            theme::setColor(mk(h, L"STATIC", L"This is an independent tool, not an official FreeDV or KiwiSDR program. RADE decoding uses FreeDV's own librade.dll.\r\n"
                                             L"Free software under the GNU GPL, version 2 or later, with no warranty.", SS_NOPREFIX, 256, 168, 472, 62), theme::kDim);
             button(h, L"Project page", 256, 264, 120, PROJECT);
             button(h, L"Close", 608, 264, 120, IDCANCEL);
@@ -1026,6 +1111,7 @@ LRESULT CALLBACK aboutProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 constexpr int kMainW = 1380, kMainH = 740;
 constexpr DWORD kFrame = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
 RECT g_work;  // the part of the main screen that windows may use
+bool g_pretend = false;  // /screen was used, so g_work is all there is
 // Uses Windows' own scaling, or less if the window wouldn't fit the screen.
 // "/screen 1366x728@96" on the command line pretends to have that usable area and scaling, for testing.
 void chooseScale(const wchar_t* cmd) {
@@ -1033,22 +1119,170 @@ void chooseScale(const wchar_t* cmd) {
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &g_work, 0);
     if (const wchar_t* p = wcsstr(cmd, L"/screen ")) {
         int w = 0, h = 0, d = 0;
-        if (swscanf_s(p, L"/screen %dx%d@%d", &w, &h, &d) == 3 && w > 300 && h > 200 && d >= 96) { g_work = {0, 0, w, h}; g_dpi = d; }
+        if (swscanf_s(p, L"/screen %dx%d@%d", &w, &h, &d) == 3 && w > 300 && h > 200 && d >= 96) { g_work = {0, 0, w, h}; g_dpi = d; g_pretend = true; }
     }
     RECT f{};
     AdjustWindowRect(&f, kFrame, FALSE);
     const int w = g_work.right - g_work.left - (f.right - f.left), h = g_work.bottom - g_work.top - (f.bottom - f.top);
     if (w > 0 && h > 0) g_dpi = std::max(48, std::min({g_dpi, w * 96 / kMainW, h * 96 / kMainH}));
 }
-HWND makeWindow(const wchar_t* cls, const wchar_t* title, int cw, int ch, HWND owner) {
+HWND makeWindow(const wchar_t* cls, const wchar_t* title, int cw, int ch) {
     RECT r{0, 0, S(cw), S(ch)};
     AdjustWindowRect(&r, kFrame, FALSE);
     const int w = r.right - r.left, h0 = r.bottom - r.top;
     const int x = std::max(g_work.left, (g_work.left + g_work.right - w) / 2), y = std::max(g_work.top, (g_work.top + g_work.bottom - h0) / 2);
-    HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, cls, title, kFrame, x, y, w, h0, owner, nullptr, g_inst, nullptr);
+    HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, cls, title, kFrame, x, y, w, h0, nullptr, nullptr, g_inst, nullptr);
     theme::dressWindow(h);
     ShowWindow(h, SW_SHOW);
     return h;
+}
+
+// ---- attached windows: one at a time, held in place against the main window. Dragging either moves both.
+HWND g_attached;
+POINT g_offset;  // from the main window's corner to the attached one's
+bool g_moving = false;
+RECT visible(HWND h) {  // without the invisible border Windows puts around a window for resizing
+    RECT r;
+    if (FAILED(DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof r))) GetWindowRect(h, &r);
+    return r;
+}
+void keepAttached() {  // the main window has moved
+    if (!g_attached || g_moving) return;
+    RECT m;
+    GetWindowRect(g_main, &m);
+    g_moving = true;
+    SetWindowPos(g_attached, nullptr, m.left + g_offset.x, m.top + g_offset.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    g_moving = false;
+}
+void openAttached(HWND& var, const wchar_t* cls, const wchar_t* title, int cw, int ch) {
+    if (var) { SetForegroundWindow(var); return; }
+    if (g_attached) DestroyWindow(g_attached);
+    constexpr DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
+    RECT r{0, 0, S(cw), S(ch)};
+    AdjustWindowRect(&r, style, FALSE);
+    const int w = r.right - r.left, h0 = r.bottom - r.top;
+    HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, cls, title, style, 0, 0, w, h0, g_main, nullptr, g_inst, nullptr);
+    if (!h) return;
+    theme::dressWindow(h);
+    const RECT v = visible(g_main);
+    RECT work = g_work, m;
+    MONITORINFO mi{sizeof mi};
+    if (!g_pretend && GetMonitorInfoW(MonitorFromWindow(g_main, MONITOR_DEFAULTTONEAREST), &mi)) work = mi.rcWork;
+    // Beside the main window if there's room, or else over it, just below the row with the buttons that open these.
+    GetWindowRect(g_main, &m);
+    const int edge = v.left - m.left;  // the invisible border, which this window has too
+    int x = v.left + S(12), y = v.top;
+    if (v.right + w - 2 * edge <= work.right) x = v.right - edge;
+    else if (v.left - w + 2 * edge >= work.left) x = v.left - w + edge;
+    else {
+        POINT p{0, S(44)};
+        ClientToScreen(g_main, &p);
+        y = p.y;
+    }
+    g_offset = {x - m.left, y - m.top};
+    g_attached = h;
+    SetWindowPos(h, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    ShowWindow(h, SW_SHOW);
+}
+// Call first in an attached window's procedure.
+void attachedMessage(HWND h, UINT m, LPARAM l) {
+    if (m == WM_MOVING && h == g_attached && !g_moving) {
+        const RECT& r = *(const RECT*)l;
+        g_moving = true;
+        SetWindowPos(g_main, nullptr, r.left - g_offset.x, r.top - g_offset.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        g_moving = false;
+    }
+    if (m == WM_DESTROY && h == g_attached) g_attached = nullptr;
+}
+
+// ---- setup
+std::vector<RigModel> g_models;
+HWND ritem(int id) { return GetDlgItem(g_setup, id); }
+void setupEnable() {
+    const int k = (int)SendMessageW(ritem(R_KIND), CB_GETCURSEL, 0, 0);
+    EnableWindow(ritem(R_ADDR), k == RIG_TCI);
+    for (int id : {R_MODEL, R_PORT, R_BAUD}) EnableWindow(ritem(id), k == RIG_CAT);
+}
+void setupSave() {
+    auto sel = [](int id) { return (int)SendMessageW(ritem(id), CB_GETCURSEL, 0, 0); };
+    putIni(L"rig_kind", std::to_wstring(std::max(0, sel(R_KIND))));
+    putIni(L"rig_sync", std::to_wstring(std::max(0, sel(R_SYNC))));
+    putIni(L"rig_sideband", SendMessageW(ritem(R_SIDE), BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0");
+    putIni(L"rig_autostart", SendMessageW(ritem(R_START), BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0");
+    putIni(L"tci_address", textOf(ritem(R_ADDR)));
+    putIni(L"cat_port", textOf(ritem(R_PORT)));
+    putIni(L"cat_speed", std::to_wstring(_wtoi(textOf(ritem(R_BAUD)).c_str())));  // 0 for "Usual"
+    if (const int i = sel(R_MODEL); i >= 0 && i < (int)g_models.size()) putIni(L"cat_model", std::to_wstring(g_models[i].id));
+}
+LRESULT CALLBACK setupProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    attachedMessage(h, m, l);
+    if (LRESULT r; theme::handle(h, m, w, l, r)) return r;
+    switch (m) {
+        case WM_CREATE: {
+            g_setup = h;
+            theme::card(h, L"Rig control", {S(12), S(12), S(508), S(250)});
+            label(h, L"Connect by", 28, 44, 110);
+            combo(h, 150, 44, 342, R_KIND, {L"Nothing: tune by hand", L"CAT (serial port, or network)", L"TCI (ExpertSDR, Thetis and others)"});
+            label(h, L"TCI address", 28, 78, 110);
+            edit(h, 150, 78, 342, R_ADDR);
+            label(h, L"CAT rig", 28, 112, 110);
+            combo(h, 150, 112, 342, R_MODEL, {});
+            label(h, L"CAT port", 28, 146, 110);
+            combo(h, 150, 146, 150, R_PORT, {}, CBS_DROPDOWN);
+            label(h, L"Speed", 320, 146, 50);
+            combo(h, 376, 146, 116, R_BAUD, {L"Usual", L"4800", L"9600", L"19200", L"38400", L"57600", L"115200"});
+            mk(h, L"STATIC", L"Two programs can't share a serial port. If FreeDV is using it, give this app a port of its own, such as a second "
+                             L"virtual port from your radio software.", SS_NOPREFIX, 28, 184, 464, 56);
+            theme::card(h, L"Keep in step", {S(12), S(258), S(508), S(396)});
+            label(h, L"Direction", 28, 290, 110);
+            combo(h, 150, 290, 342, R_SYNC, {L"The Kiwi follows the rig", L"The rig follows this app", L"Both ways"});
+            check(h, L"Sideband as well as frequency", 28, 324, 464, R_SIDE);
+            check(h, L"Connect to the rig when this app starts", 28, 356, 464, R_START);
+            mk(h, L"STATIC", L"", SS_NOPREFIX, 14, 408, 492, 40, R_STATUS);
+            button(h, L"Disconnect rig", 12, 454, 120, R_DISCONNECT);
+            button(h, L"Save and connect", 252, 454, 140, R_CONNECT);
+            button(h, L"Close", 400, 454, 108, IDCANCEL);
+            theme::setAccent(ritem(R_CONNECT));
+            theme::tip(ritem(R_ADDR), L"Where the radio software's TCI server is, for example localhost:50001. Its TCI settings show the port.", 122);
+            theme::tip(ritem(R_MODEL), L"Your transceiver, or the one your radio software pretends to be. Type its maker's first letter to jump down the list. Hamlib NET rigctl is for a rigctld server.", 122);
+            theme::tip(ritem(R_PORT), L"The serial port, for example COM12. For a network rig, type its address, such as localhost:4532.", 122);
+            theme::tip(ritem(R_BAUD), L"Must match the rig's own setting. Virtual ports usually don't care.", 56);
+            theme::tip(ritem(R_SYNC), L"Which one leads. When the rig follows this app, tuning here moves your transceiver. It is never keyed.", 122);
+            theme::tip(ritem(R_SIDE), L"Untick this if your transceiver's mode doesn't tell you the sideband.");
+            g_models = rigModels();
+            const unsigned model = (unsigned)_wtoi(getIni(L"cat_model", L"0").c_str());
+            for (size_t i = 0; i < g_models.size(); ++i) {
+                SendMessageW(ritem(R_MODEL), CB_ADDSTRING, 0, (LPARAM)widen(g_models[i].name).c_str());
+                if (g_models[i].id == model) SendMessageW(ritem(R_MODEL), CB_SETCURSEL, i, 0);
+            }
+            for (auto& p : serialPorts()) SendMessageW(ritem(R_PORT), CB_ADDSTRING, 0, (LPARAM)p.c_str());
+            SetWindowTextW(ritem(R_PORT), getIni(L"cat_port", L"").c_str());
+            SetWindowTextW(ritem(R_ADDR), getIni(L"tci_address", L"localhost:50001").c_str());
+            const int b = (int)SendMessageW(ritem(R_BAUD), CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)getIni(L"cat_speed", L"0").c_str());
+            SendMessageW(ritem(R_BAUD), CB_SETCURSEL, std::max(0, b), 0);
+            SendMessageW(ritem(R_KIND), CB_SETCURSEL, std::clamp(_wtoi(getIni(L"rig_kind", L"0").c_str()), 0, 2), 0);
+            SendMessageW(ritem(R_SYNC), CB_SETCURSEL, rigSync(), 0);
+            SendMessageW(ritem(R_SIDE), BM_SETCHECK, rigSideband(), 0);
+            SendMessageW(ritem(R_START), BM_SETCHECK, getIni(L"rig_autostart", L"1") == L"1", 0);
+            setupEnable();
+            showRig();
+            return 0;
+        }
+        case WM_COMMAND:
+            switch (LOWORD(w)) {
+                case R_KIND: if (HIWORD(w) == CBN_SELCHANGE) setupEnable(); break;
+                // These two apply at once; the connection itself waits for the button.
+                case R_SYNC: if (HIWORD(w) == CBN_SELCHANGE) { putIni(L"rig_sync", std::to_wstring(SendMessageW(ritem(R_SYNC), CB_GETCURSEL, 0, 0))); followRig(); } break;
+                case R_SIDE: putIni(L"rig_sideband", SendMessageW(ritem(R_SIDE), BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0"); followRig(); break;
+                case R_START: putIni(L"rig_autostart", SendMessageW(ritem(R_START), BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0"); break;
+                case R_CONNECT: setupSave(); startRig(); break;
+                case R_DISCONNECT: stopRig(); break;
+                case IDCANCEL: DestroyWindow(h); break;
+            }
+            return 0;
+        case WM_DESTROY: g_setup = nullptr; return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
 }
 
 LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -1057,13 +1291,34 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_CREATE:
             g_main = h;
             build();
+            if (getIni(L"rig_autostart", L"1") == L"1") startRig();
             SetTimer(h, T_POLL, 150, nullptr);
             return 0;
         case WM_TIMER:
             if (w == T_POLL) poll();
             if (w == T_RECONNECT) { KillTimer(h, T_RECONNECT); log(L"Reconnecting ..."); startSession(); }
             if (w == T_START_AUDIO) startAudio();
+            if (w == T_RIG) { KillTimer(h, T_RIG); followRig(); }
             return 0;
+        case WM_MOVE: keepAttached(); return 0;
+        case WM_RIG_STATE: {
+            std::unique_ptr<RigLink::State> s((RigLink::State*)l);
+            if (w != g_rigSession) return 0;
+            g_rigNow = *s;
+            showRig();
+            SetTimer(h, T_RIG, 300, nullptr);  // while the dial is turning, wait for it to settle
+            return 0;
+        }
+        case WM_RIG_STATUS: {
+            std::unique_ptr<std::wstring> s((std::wstring*)l);
+            if (w != g_rigSession) return 0;
+            g_rigLinked = (*s)[0] == L'+';
+            if (!g_rigLinked) g_rigNow = {};
+            g_rigText = (g_rigLinked ? L"Connected to " : L"") + s->substr(1) + (g_rigLinked ? L"." : L" Still trying.");
+            log(g_rigLinked ? L"Rig connected: " + s->substr(1) : s->substr(1));
+            showRig();
+            return 0;
+        }
         case WM_PAN_READY: if (w == g_session) startAudio(); return 0;
         case WM_PAN_ROW: {
             std::unique_ptr<WaterfallRow> r((WaterfallRow*)l);
@@ -1142,19 +1397,15 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 case PLAYREC: chooseRecording(); break;
                 case RECDIR: ShellExecuteW(g_main, L"open", recordingsDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
                 case BROWSER: openBrowser(); break;
-                case ABOUT:
-                    if (g_about) SetForegroundWindow(g_about);
-                    else makeWindow(L"KiwiFreeDVAbout", L"About", 752, 316, h);
-                    break;
-                case LISTBTN:
-                    if (g_list) SetForegroundWindow(g_list);
-                    else makeWindow(L"KiwiFreeDVList", L"Public KiwiSDR receivers", 980, 528, h);
-                    break;
+                case ABOUT: openAttached(g_about, L"KiwiFreeDVAbout", L"About", 752, 316); break;
+                case SETUP: openAttached(g_setup, L"KiwiFreeDVSetup", L"Setup", 520, 494); break;
+                case LISTBTN: openAttached(g_list, L"KiwiFreeDVList", L"Public KiwiSDR receivers", 980, 528); break;
             }
             return 0;
         case WM_CLOSE:
             saveSettings();
             stopSession();
+            stopRig();
             g_rec.stop();
             DestroyWindow(h);
             return 0;
@@ -1185,10 +1436,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     wc.lpfnWndProc = aboutProc;
     wc.lpszClassName = L"KiwiFreeDVAbout";
     RegisterClassW(&wc);
-    makeWindow(L"KiwiFreeDVMain", (std::wstring(kApp) + L"  v" + widen(APP_VERSION)).c_str(), kMainW, kMainH, nullptr);
+    wc.lpfnWndProc = setupProc;
+    wc.lpszClassName = L"KiwiFreeDVSetup";
+    RegisterClassW(&wc);
+    makeWindow(L"KiwiFreeDVMain", (std::wstring(kApp) + L"  v" + widen(APP_VERSION)).c_str(), kMainW, kMainH);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if ((g_list && IsDialogMessageW(g_list, &msg)) || (g_about && IsDialogMessageW(g_about, &msg)) || IsDialogMessageW(g_main, &msg)) continue;
+        if ((g_attached && IsDialogMessageW(g_attached, &msg)) || IsDialogMessageW(g_main, &msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }

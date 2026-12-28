@@ -1,4 +1,4 @@
-"""Kiwi FreeDV Feeder
+"""KiwiSDR FreeDV
 
 Listens to a KiwiSDR and plays its audio into a Windows sound device, such
 as a VoiceMeeter virtual input, so the standalone FreeDV app can decode it
@@ -24,7 +24,7 @@ from audio_pipeline import SD_IMPORT_ERROR, AudioOutput, Pipeline, list_output_d
 from kiwiclient_lite import KiwiAudioClient, KiwiError, parse_kiwi_address
 import kiwilist
 
-APP_NAME = "Kiwi FreeDV Feeder"
+APP_NAME = "KiwiSDR FreeDV"
 APP_VERSION = "1.0"
 
 

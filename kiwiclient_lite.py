@@ -1,6 +1,6 @@
 """Minimal KiwiSDR audio (SND) client.
 
-Written for Kiwi FreeDV Feeder. The KiwiSDR WebSocket protocol used here was
+Written for KiwiSDR FreeDV. The KiwiSDR WebSocket protocol used here was
 learned from the open-source kiwiclient project by jks-prv and contributors
 (https://github.com/jks-prv/kiwiclient, GPL-2.0). This file is a fresh,
 smaller implementation and is released under GPL-2.0-or-later as well.
@@ -317,7 +317,7 @@ class KiwiAudioClient:
             ws = websocket.WebSocket()
             try:
                 ws.connect(self._url(), timeout=self.connect_timeout,
-                           header=["User-Agent: KiwiFreeDVFeeder/%s" % CLIENT_VERSION],
+                           header=["User-Agent: KiwiSDRFreeDV/%s" % CLIENT_VERSION],
                            redirect_limit=3)
             except (OSError, websocket.WebSocketException) as e:
                 raise KiwiNetworkError("Couldn't connect: %s" % e)

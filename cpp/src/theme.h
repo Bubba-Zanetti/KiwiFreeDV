@@ -1,4 +1,4 @@
-// The app's look: a dark theme in the style of Windows 11 (Fluent). Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// The app's look: a dark theme in the style of Windows 11 (Fluent). Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #pragma once
 #include <windows.h>
 

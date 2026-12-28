@@ -1,5 +1,5 @@
 // Records the receiver's audio before decoding, and plays it back later as if it came from a receiver.
-// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #pragma once
 #include <atomic>
 #include <cstdio>

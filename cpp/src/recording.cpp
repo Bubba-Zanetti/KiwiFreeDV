@@ -1,4 +1,4 @@
-// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #include "recording.h"
 #include <windows.h>
 #include <algorithm>

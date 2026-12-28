@@ -1,4 +1,4 @@
-// Console test tool for Kiwi FreeDV Feeder. GPL-2.0-or-later.
+// Console test tool for KiwiSDR FreeDV. GPL-2.0-or-later.
 //   kiwi_probe devices | sessions | list [khz]
 //   kiwi_probe grid <square> [other square]
 //   kiwi_probe meter <device text> <seconds>           shows the loudest level playing on a device

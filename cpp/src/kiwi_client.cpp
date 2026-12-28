@@ -1,4 +1,4 @@
-// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #include "kiwi_client.h"
 #include <windows.h>
 #include <winhttp.h>
@@ -275,7 +275,7 @@ void KiwiClient::session() {
     {
         std::lock_guard l(hm_);
         if (stop_) return;
-        hs_ = WinHttpOpen(L"KiwiFreeDVFeeder/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
+        hs_ = WinHttpOpen(L"KiwiSDRFreeDV/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
         if (!hs_) throw netFail("Couldn't start networking");
         WinHttpSetTimeouts(hs_, 10000, 10000, 10000, 30000);
         hc_ = WinHttpConnect(hs_, widen(cfg_.addr.host).c_str(), (INTERNET_PORT)cfg_.addr.port, 0);

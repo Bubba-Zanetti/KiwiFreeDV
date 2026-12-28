@@ -1,9 +1,10 @@
-# Kiwi FreeDV Feeder
+# KiwiSDR FreeDV
 
 A test tool by K6XOZ to support FreeDV testing: hear your own transmission as a distant KiwiSDR receives it.
-It is an independent tool, not an official FreeDV program.
+It is an independent tool, not an official FreeDV or KiwiSDR program.
+It can also stay on the same frequency as your transceiver, by CAT or TCI.
 
-![The Kiwi FreeDV Feeder window, connected to a KiwiSDR on 40 metres](cpp/manual/main_rgb.png)
+![The KiwiSDR FreeDV window, connected to a KiwiSDR on 40 metres](cpp/manual/main_rgb.png)
 
 Decoding a test signal that is 60 Hz high:
 

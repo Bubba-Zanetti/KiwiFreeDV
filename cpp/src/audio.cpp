@@ -1,4 +1,4 @@
-// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #include "audio.h"
 #include <windows.h>
 #include <mmdeviceapi.h>

@@ -1,5 +1,5 @@
 // RADE V1 and V2 receive using FreeDV's librade.dll (BSD-2-Clause, github.com/freedv/rade_c).
-// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #pragma once
 #include <atomic>
 #include <deque>

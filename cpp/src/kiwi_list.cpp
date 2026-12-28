@@ -1,4 +1,4 @@
-// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #include "kiwi_list.h"
 #include <windows.h>
 #include <winhttp.h>
@@ -80,7 +80,7 @@ std::vector<KiwiRx> parseKiwiList(const std::string& js) {
 std::vector<KiwiRx> fetchKiwiList() {
     struct H { HINTERNET h; ~H() { if (h) WinHttpCloseHandle(h); } };
     auto fail = [](const char* m) { return std::runtime_error(std::string(m) + " You can still type a Kiwi's address."); };
-    H s{WinHttpOpen(L"KiwiFreeDVFeeder/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0)};
+    H s{WinHttpOpen(L"KiwiSDRFreeDV/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0)};
     WinHttpSetTimeouts(s.h, 15000, 15000, 15000, 15000);
     H c{WinHttpConnect(s.h, L"rx.linkfanel.net", 80, 0)};
     H r{c.h ? WinHttpOpenRequest(c.h, L"GET", L"/kiwisdr_com.js", nullptr, nullptr, nullptr, 0) : nullptr};

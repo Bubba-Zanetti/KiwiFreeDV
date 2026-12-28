@@ -1,4 +1,4 @@
-# PyInstaller spec for Kiwi FreeDV Feeder (build with build_exe.bat on Windows)
+# PyInstaller spec for KiwiSDR FreeDV (build with build_exe.bat on Windows)
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_data_files
 

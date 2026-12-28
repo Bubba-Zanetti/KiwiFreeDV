@@ -1,4 +1,4 @@
-// Spectrum and waterfall view. Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Spectrum and waterfall view. Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #pragma once
 #include <windows.h>
 #include <functional>

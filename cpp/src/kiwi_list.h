@@ -1,4 +1,4 @@
-// Public KiwiSDR list. Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Public KiwiSDR list. Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #pragma once
 #include <optional>
 #include <string>

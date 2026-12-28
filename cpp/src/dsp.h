@@ -1,4 +1,4 @@
-// Resampler, FIFO and clock-drift control. Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
+// Resampler, FIFO and clock-drift control. Part of KiwiSDR FreeDV, GPL-2.0-or-later.
 #pragma once
 #include <atomic>
 #include <cstdint>
