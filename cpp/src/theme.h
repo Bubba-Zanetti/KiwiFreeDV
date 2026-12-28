@@ -17,6 +17,7 @@ void dressScroll(HWND h);                                     // dark scroll bar
 void dressList(HWND listView);
 // Help shown when the mouse rests on a control. `left` widens the area to take in its label.
 void tip(HWND control, const wchar_t* text, int left = 0);
+HBITMAP picture(int resource, int w, int h);                  // a JPEG in the exe, scaled; the caller deletes it
 void setAccent(HWND h);                                       // the main button of a window
 void setColor(HWND h, COLORREF c);                            // text of a label, or bar of a meter
 // Call first in a window procedure. True means the message is dealt with and `result` is the answer.

@@ -373,6 +373,27 @@ void tip(HWND c, const wchar_t* text, int left) {
     t.uId = lay.tipId++;
     SendMessageW(lay.tips, TTM_ADDTOOLW, 0, (LPARAM)&t);
 }
+HBITMAP picture(int resource, int w, int h) {
+    HBITMAP out = nullptr;
+    HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(resource), MAKEINTRESOURCEW(10) /* RT_RCDATA */);
+    HGLOBAL data = r ? LoadResource(nullptr, r) : nullptr;
+    const DWORD size = r ? SizeofResource(nullptr, r) : 0;
+    HGLOBAL copy = data ? GlobalAlloc(GMEM_MOVEABLE, size) : nullptr;
+    if (!copy) return nullptr;
+    memcpy(GlobalLock(copy), LockResource(data), size);
+    GlobalUnlock(copy);
+    IStream* s = nullptr;
+    if (FAILED(CreateStreamOnHGlobal(copy, TRUE, &s))) { GlobalFree(copy); return nullptr; }
+    {
+        Gdiplus::Bitmap src(s), dst(w, h, PixelFormat32bppRGB);
+        Gdiplus::Graphics g(&dst);
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+        if (src.GetLastStatus() == Gdiplus::Ok && g.DrawImage(&src, 0, 0, w, h) == Gdiplus::Ok) dst.GetHBITMAP(Gdiplus::Color(32, 32, 32), &out);
+    }
+    s->Release();
+    return out;
+}
 void setAccent(HWND h) { SetPropW(h, kAccentProp, (HANDLE)1); }
 void setColor(HWND h, COLORREF c) {
     if (colorOf(h, CLR_INVALID) == c) return;
