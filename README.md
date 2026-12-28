@@ -1,5 +1,8 @@
 # Kiwi FreeDV Feeder
 
+A test tool by K6XOZ to support FreeDV testing: hear your own transmission as a distant KiwiSDR receives it.
+It is an independent tool, not an official FreeDV program.
+
 > **There is now a C++ version, and it's the one to use: `KiwiFreeDV.exe`.** Build it with `cpp/build.bat`. It needs no Python, can
 > decode RADE V1 and V2 itself, and can record a signal to decode again later. See `cpp/README.md`. Everything below describes the original Python version.
 

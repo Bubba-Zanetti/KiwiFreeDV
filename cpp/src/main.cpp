@@ -26,7 +26,7 @@ enum : UINT { WM_KIWI_STATUS = WM_APP + 1, WM_KIWI_CLOSED, WM_AUDIO_FAIL, WM_LIS
 enum Id {
     ADDR = 100, LISTBTN, BROWSER, PW, TLPW, IDENT, FREQ, MODE, LOW, HIGH, TUNE, AGC, MGAIN, DEVICE, REFRESH,
     BUFFER, GAIN, GAINLBL, CONNECT, DISCONNECT, AUTORE, STATUS, SMETER, SMETERLBL, LEVEL, LEVELLBL, INFO, LOG, OUTMODE, RADEINFO, BANDWIDTH, PANON, ZOOMIN, ZOOMOUT, PANCENTRE, SPANLBL, ANALOG, TESTSOUND, ONTOP, AUTOFREQ, FREQADJ, SYNCBIG, SNRBIG,
-    RECORD, PLAYREC, RECDIR, RECINFO, SPEECH, SPEECHLBL,
+    RECORD, PLAYREC, RECDIR, RECINFO, SPEECH, SPEECHLBL, ABOUT, PROJECT,
     L_SEARCH = 200, L_LOC, L_FREE, L_RELOAD, L_VIEW, L_STATUS, L_USE, L_SORT
 };
 constexpr UINT_PTR T_POLL = 1, T_RECONNECT = 2, T_START_AUDIO = 3;
@@ -34,7 +34,7 @@ constexpr UINT_PTR T_POLL = 1, T_RECONNECT = 2, T_START_AUDIO = 3;
 HINSTANCE g_inst;
 HFONT g_font;
 int g_dpi = 96;
-HWND g_main, g_list;
+HWND g_main, g_list, g_about;
 std::wstring g_ini;
 
 std::shared_ptr<KiwiClient> g_client;
@@ -139,7 +139,9 @@ std::wstring getIni(const wchar_t* k, const wchar_t* def) {
 void putIni(const wchar_t* k, const std::wstring& v) {
     WritePrivateProfileStringW(L"app", k, (L"\"" + v + L"\"").c_str(), g_ini.c_str());
 }
-void initIni() {
+// "/settings C:\folder\file.ini" at the end of the command line uses that file instead, for testing.
+void initIni(const wchar_t* cmd) {
+    if (const wchar_t* s = wcsstr(cmd, L"/settings ")) { g_ini = s + 10; return; }
     PWSTR p = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &p))) g_ini = p;
     CoTaskMemFree(p);
@@ -663,6 +665,7 @@ void card(HWND p, const wchar_t* t, int x, int y, int w, int h) { theme::card(p,
 
 const struct { int id, left; const wchar_t* text; } kTips[] = {  // left: width of the label beside the control
     {ADDR, 122, L"The KiwiSDR receiver to use. Type its address, paste its web link, or open the list for ones you've used before."},
+    {ABOUT, 0, L"What this program is for, and who made it."},
     {LISTBTN, 0, L"Find a public receiver by distance, SNR, users, name or location."},
     {BROWSER, 0, L"Open this receiver, on this frequency, in your web browser."},
     {PW, 122, L"Only for private receivers. Leave it blank for public ones."},
@@ -713,6 +716,8 @@ void build() {
     HWND m = g_main;
     // Left: settings, top to bottom in the order you'd fill them in
     card(m, L"KiwiSDR", 12, 12, 700, 144);
+    theme::setColor(mk(m, L"STATIC", L"FreeDV test tool by K6XOZ", SS_NOPREFIX | SS_RIGHT, 370, 19, 198, 18), theme::kDim);
+    mk(m, L"BUTTON", L"About", WS_TABSTOP, 580, 15, 118, 26, ABOUT);
     label(m, L"Address", 28, 44, 116);
     combo(m, 150, 44, 318, ADDR, {}, CBS_DROPDOWN);
     button(m, L"Public list...", 476, 44, 98, LISTBTN);
@@ -989,6 +994,31 @@ LRESULT CALLBACK listProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     return DefWindowProcW(h, m, w, l);
 }
+LRESULT CALLBACK aboutProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (LRESULT r; theme::handle(h, m, w, l, r)) return r;
+    switch (m) {
+        case WM_CREATE: {
+            g_about = h;
+            label(h, kApp, 24, 14, 470, -1, theme::hero, 36);
+            label(h, (L"Version " + widen(APP_VERSION) + L", by K6XOZ").c_str(), 24, 56, 470, -1, theme::big, 24);
+            mk(h, L"STATIC", L"A test tool to support FreeDV testing. It lets you hear your own RADE V1 or V2 transmission as a distant "
+                             L"KiwiSDR receives it, and shows sync, SNR, frequency error and speech level. It only receives.",
+               SS_NOPREFIX, 24, 98, 472, 62);
+            theme::setColor(mk(h, L"STATIC", L"This is an independent tool, not an official FreeDV program. RADE decoding uses FreeDV's own librade.dll.\r\n"
+                                            L"Free software under the GNU GPL, version 2 or later, with no warranty.", SS_NOPREFIX, 24, 168, 472, 62), theme::kDim);
+            button(h, L"Project page", 24, 240, 120, PROJECT);
+            button(h, L"Close", 376, 240, 120, IDCANCEL);
+            theme::setAccent(GetDlgItem(h, IDCANCEL));
+            return 0;
+        }
+        case WM_COMMAND:
+            if (LOWORD(w) == PROJECT) ShellExecuteW(h, L"open", L"https://github.com/Bubba-Zanetti/KiwiFreeDV", nullptr, nullptr, SW_SHOWNORMAL);
+            if (LOWORD(w) == IDCANCEL) DestroyWindow(h);
+            return 0;
+        case WM_DESTROY: g_about = nullptr; return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
 constexpr int kMainW = 1380, kMainH = 740;
 constexpr DWORD kFrame = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
 RECT g_work;  // the part of the main screen that windows may use
@@ -1108,6 +1138,10 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 case PLAYREC: chooseRecording(); break;
                 case RECDIR: ShellExecuteW(g_main, L"open", recordingsDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
                 case BROWSER: openBrowser(); break;
+                case ABOUT:
+                    if (g_about) SetForegroundWindow(g_about);
+                    else makeWindow(L"KiwiFreeDVAbout", L"About", 520, 284, h);
+                    break;
                 case LISTBTN:
                     if (g_list) SetForegroundWindow(g_list);
                     else makeWindow(L"KiwiFreeDVList", L"Public KiwiSDR receivers", 980, 528, h);
@@ -1133,7 +1167,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     chooseScale(cmd);
     theme::init(inst, g_dpi);
     g_font = theme::body;
-    initIni();
+    initIni(cmd);
     WNDCLASSW wc{};
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
@@ -1144,10 +1178,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     wc.lpfnWndProc = listProc;
     wc.lpszClassName = L"KiwiFreeDVList";
     RegisterClassW(&wc);
+    wc.lpfnWndProc = aboutProc;
+    wc.lpszClassName = L"KiwiFreeDVAbout";
+    RegisterClassW(&wc);
     makeWindow(L"KiwiFreeDVMain", (std::wstring(kApp) + L"  v" + widen(APP_VERSION)).c_str(), kMainW, kMainH, nullptr);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if ((g_list && IsDialogMessageW(g_list, &msg)) || IsDialogMessageW(g_main, &msg)) continue;
+        if ((g_list && IsDialogMessageW(g_list, &msg)) || (g_about && IsDialogMessageW(g_about, &msg)) || IsDialogMessageW(g_main, &msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }

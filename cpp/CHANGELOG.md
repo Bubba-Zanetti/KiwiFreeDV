@@ -5,6 +5,7 @@ For each new version, raise the number in `CMakeLists.txt` (`project(... VERSION
 ## 1.4 (2026-12-28)
 
 - Speech level meter: shows how loud the decoded speech is, to help set the sender's microphone level.
+- About button: what the app is for, and who made it.
 
 ## 1.3 (2026-12-28)
 
