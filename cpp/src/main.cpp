@@ -1002,6 +1002,7 @@ LRESULT CALLBACK aboutProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             g_about = h;
             photo = theme::picture(201, S(212), S(244));
             SendMessageW(mk(h, L"STATIC", L"", SS_BITMAP, 24, 24, 212, 244), STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)photo);
+            mk(h, L"STATIC", L"Jimmy the shack cat", SS_NOPREFIX | SS_CENTER, 24, 274, 212, 20);
             label(h, kApp, 256, 14, 470, -1, theme::hero, 36);
             label(h, (L"Version " + widen(APP_VERSION) + L", by K6XOZ").c_str(), 256, 56, 470, -1, theme::big, 24);
             mk(h, L"STATIC", L"A test tool to support FreeDV testing. It lets you hear your own RADE V1 or V2 transmission as a distant "
@@ -1009,8 +1010,8 @@ LRESULT CALLBACK aboutProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                SS_NOPREFIX, 256, 98, 472, 62);
             theme::setColor(mk(h, L"STATIC", L"This is an independent tool, not an official FreeDV program. RADE decoding uses FreeDV's own librade.dll.\r\n"
                                             L"Free software under the GNU GPL, version 2 or later, with no warranty.", SS_NOPREFIX, 256, 168, 472, 62), theme::kDim);
-            button(h, L"Project page", 256, 240, 120, PROJECT);
-            button(h, L"Close", 608, 240, 120, IDCANCEL);
+            button(h, L"Project page", 256, 264, 120, PROJECT);
+            button(h, L"Close", 608, 264, 120, IDCANCEL);
             theme::setAccent(GetDlgItem(h, IDCANCEL));
             return 0;
         }
@@ -1143,7 +1144,7 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 case BROWSER: openBrowser(); break;
                 case ABOUT:
                     if (g_about) SetForegroundWindow(g_about);
-                    else makeWindow(L"KiwiFreeDVAbout", L"About", 752, 292, h);
+                    else makeWindow(L"KiwiFreeDVAbout", L"About", 752, 316, h);
                     break;
                 case LISTBTN:
                     if (g_list) SetForegroundWindow(g_list);
