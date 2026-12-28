@@ -1,3 +1,4 @@
+// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
 #include "panadapter.h"
 #include <windowsx.h>
 #include <algorithm>

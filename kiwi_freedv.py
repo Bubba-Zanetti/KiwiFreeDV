@@ -4,7 +4,7 @@ Listens to a KiwiSDR and plays its audio into a Windows sound device, such
 as a VoiceMeeter virtual input, so the standalone FreeDV app can decode it
 as if it came from a radio.
 
-Copyright (C) 2026. Released under the GNU General Public License,
+Copyright (C) 2026 Bubba-Zanetti. Released under the GNU General Public License,
 version 2 or (at your option) any later version. The KiwiSDR protocol
 handling is based on what the kiwiclient project (jks-prv and contributors,
 GPL-2.0) does; see kiwiclient_lite.py.

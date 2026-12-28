@@ -9,6 +9,7 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "Kiwi FreeDV Feeder"
             VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Bubba-Zanetti. GPL-2.0-or-later."
             VALUE "ProductName", "Kiwi FreeDV Feeder"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END

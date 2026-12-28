@@ -1,3 +1,4 @@
+// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
 #include "rade_decoder.h"
 #include <windows.h>
 #include <algorithm>

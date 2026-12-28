@@ -71,5 +71,7 @@ On the strip you chose (VAIO3 in this example):
 ## Credits and licence
 
 The KiwiSDR protocol handling follows the open-source **kiwiclient** project by Dmitry Janushkevich,
-John Seamons ZL4VO/KF6VO and contributors (https://github.com/jks-prv/kiwiclient, GPL-2.0).
-This app is free software under the GNU General Public License version 2 or later; see `LICENSE-GPL-2.txt`.
+John Seamons ZL4VO/KF6VO and contributors (https://github.com/jks-prv/kiwiclient, GPL-2.0-or-later).
+RADE decoding uses FreeDV's own `librade.dll` (https://github.com/freedv/rade_c, BSD-2-Clause), which isn't included here.
+
+Copyright (C) 2026 Bubba-Zanetti. This app is free software under the GNU General Public License version 2 or later; see `LICENSE-GPL-2.txt`.

@@ -76,4 +76,4 @@ a command-line test tool; run it without arguments for its commands.
 The manual's source is `manual\manual.html`. After editing it, run `manual\build_manual.bat` (uses Microsoft Edge) to remake
 `KiwiFreeDV Manual.pdf` in the main folder.
 
-Licence: GPL-2.0-or-later. The Kiwi protocol follows https://github.com/jks-prv/kiwiclient (GPL-2.0).
+Copyright (C) 2026 Bubba-Zanetti. Licence: GPL-2.0-or-later, see `LICENSE-GPL-2.txt` in the main folder. The Kiwi protocol follows https://github.com/jks-prv/kiwiclient (GPL-2.0-or-later).

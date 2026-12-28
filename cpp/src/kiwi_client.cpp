@@ -1,3 +1,4 @@
+// Part of Kiwi FreeDV Feeder, GPL-2.0-or-later.
 #include "kiwi_client.h"
 #include <windows.h>
 #include <winhttp.h>
