@@ -2,8 +2,5 @@
 cpp/build/
 *.exe
 *.zip
-dist/
-__pycache__/
-.venv/
 # Recordings made while testing
 *.wav

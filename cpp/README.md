@@ -1,7 +1,7 @@
 # KiwiSDR FreeDV (C++)
 
 Listens to a KiwiSDR of your choice so you can check your own FreeDV transmission on a distant receiver.
-One small `KiwiFreeDV.exe`: no Python, nothing to install except FreeDV 3.0 (see below).
+One small `KiwiFreeDV.exe`, with nothing to install except FreeDV 3.0 (see below).
 
 ## Two ways to use it (the "Output" box)
 
